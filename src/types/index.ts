@@ -1,0 +1,132 @@
+export type UserRole = 'student' | 'cr' | 'super_admin';
+
+export interface WhitelistStudent {
+  id: string;
+  sn: number;
+  reg_no: string;
+  full_name: string;
+  moa?: string;
+  sex?: string;
+  lga?: string;
+  state_of_origin?: string;
+  nationality?: string;
+  needs_reg_update?: boolean;
+  flag_reason?: string;
+  claimed_by?: string | null;
+}
+
+export interface UserProfile {
+  id: string;
+  reg_no: string | null;
+  full_name: string;
+  email: string;
+  phone?: string;
+  role: UserRole;
+  email_verified: boolean;
+  device_fingerprint: string | null;
+  device_label?: string | null;
+  locked_until: string | null;
+  lock_reason?: string | null;
+  password_hash?: string; // Used only in Local Mode
+  created_at: string;
+}
+
+export interface Lecture {
+  id: string;
+  course_code: string;
+  course_title: string;
+  lecturer_name: string;
+  venue_name: string;
+  lecture_date: string; // YYYY-MM-DD
+  start_time: string;   // HH:mm
+  end_time: string;     // HH:mm
+  is_active: boolean;
+  session_token: string | null;
+  session_pin: string | null;
+  opened_at: string | null;
+  closed_at: string | null;
+  gps_lat: number;
+  gps_lng: number;
+  geofence_radius_m: number;
+  created_by?: string;
+  created_at: string;
+}
+
+export type AttendanceMode = 'online' | 'offline_synced' | 'manual_override';
+
+export interface AttendanceRecord {
+  id: string;
+  lecture_id: string;
+  student_id: string;
+  reg_no: string;
+  full_name: string;
+  checked_in_at: string;
+  client_captured_at?: string;
+  session_token_used?: string | null;
+  device_fingerprint?: string | null;
+  gps_lat?: number | null;
+  gps_lng?: number | null;
+  gps_accuracy_m?: number | null;
+  distance_m?: number | null;
+  mode: AttendanceMode;
+  marked_by?: string | null;
+  notes?: string | null;
+}
+
+export interface OfflinePendingCheckIn {
+  id: string;
+  lecture_id: string;
+  course_code: string;
+  course_title: string;
+  student_id: string;
+  reg_no: string;
+  full_name: string;
+  session_token_used: string;
+  session_pin_used: string;
+  device_fingerprint: string;
+  gps_lat: number | null;
+  gps_lng: number | null;
+  gps_accuracy_m: number | null;
+  distance_m: number | null;
+  client_captured_at: string;
+}
+
+export type ChangeRequestType = 'email_change' | 'password_change' | 'device_unbind';
+export type RequestStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ProfileChangeRequest {
+  id: string;
+  student_id: string;
+  reg_no: string;
+  full_name: string;
+  request_type: ChangeRequestType;
+  requested_value?: string;
+  reason: string;
+  status: RequestStatus;
+  reviewed_by?: string | null;
+  review_note?: string | null;
+  created_at: string;
+  reviewed_at?: string | null;
+}
+
+export interface SecurityEvent {
+  id: string;
+  fingerprint: string;
+  owner_user_id?: string | null;
+  owner_name?: string;
+  attempted_email: string;
+  event_type: 'second_account_attempt' | 'device_mismatch' | 'device_unbound' | 'lockout_cleared';
+  lockout_until?: string | null;
+  details: string;
+  created_at: string;
+}
+
+export interface SystemSettings {
+  super_admin_email: string;
+  default_lat: number;
+  default_lng: number;
+  default_radius_m: number;
+  default_venue: string;
+  lockout_hours: number;
+  payment_gate_enabled: boolean; // Reserved for upcoming Payment & Textbook Verification module
+}

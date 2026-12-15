@@ -1,0 +1,1362 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CalendarPlus,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  CreditCard,
+  Crosshair,
+  Download,
+  Edit3,
+  FileSpreadsheet,
+  KeyRound,
+  LogOut,
+  MapPin,
+  Power,
+  Search,
+  Settings,
+  Shield,
+  ShieldAlert,
+  Smartphone,
+  Trash2,
+  Unlock,
+  Upload,
+  UserCheck,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  exportDailyCombinedAttendanceCsv,
+  exportLectureAttendanceCsv,
+  parseWhitelistCsv,
+} from '../lib/csv';
+import { normalizeRegNo } from '../lib/fingerprint';
+import { captureCurrentPosition } from '../lib/geo';
+import {
+  createLectureObject,
+  isUserLockedOut,
+  saveLocalState,
+  toggleLectureWindow,
+  updateUserRole,
+  type AppState,
+} from '../lib/store';
+import { isSupabaseConfigured } from '../lib/supabase';
+import type { AttendanceRecord, Lecture, UserProfile, WhitelistStudent } from '../types';
+
+interface StaffDashboardProps {
+  user: UserProfile;
+  state: AppState;
+  onStateChange: (next: AppState) => void;
+  onLogout: () => void;
+}
+
+type StaffTab = 'schedule' | 'attendance' | 'whitelist' | 'requests' | 'admin';
+
+function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+}
+
+export const StaffDashboard: React.FC<StaffDashboardProps> = ({
+  user,
+  state,
+  onStateChange,
+  onLogout,
+}) => {
+  const isSuperAdmin = user.role === 'super_admin';
+  const [tab, setTab] = useState<StaffTab>('schedule');
+  const [toast, setToast] = useState<string | null>(null);
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  // --- Schedule / New Lecture Form ---
+  const [courseCode, setCourseCode] = useState('');
+  const [courseTitle, setCourseTitle] = useState('');
+  const [lecturerName, setLecturerName] = useState('');
+  const [venueName, setVenueName] = useState(state.settings.default_venue);
+  const [lectureDate, setLectureDate] = useState(todayIso());
+  const [startTime, setStartTime] = useState('09:00');
+  const [endTime, setEndTime] = useState('11:00');
+  const [gpsLat, setGpsLat] = useState(String(state.settings.default_lat));
+  const [gpsLng, setGpsLng] = useState(String(state.settings.default_lng));
+  const [radiusM, setRadiusM] = useState(String(state.settings.default_radius_m));
+  const [gpsLoading, setGpsLoading] = useState(false);
+
+  // --- Attendance Tab State ---
+  const [selectedLectureId, setSelectedLectureId] = useState<string>(
+    state.lectures[0]?.id || ''
+  );
+  const [exportDate, setExportDate] = useState(todayIso());
+  const [manualSearch, setManualSearch] = useState('');
+  const [manualNote, setManualNote] = useState('Forgot phone / No device');
+
+  // --- Whitelist Tab State ---
+  const [wlSearch, setWlSearch] = useState('');
+  const [wlFilter, setWlFilter] = useState<'all' | 'flagged' | 'claimed'>('all');
+  const [newWlReg, setNewWlReg] = useState('');
+  const [newWlName, setNewWlName] = useState('');
+  const [editingWlId, setEditingWlId] = useState<string | null>(null);
+  const [editWlReg, setEditWlReg] = useState('');
+  const [editWlName, setEditWlName] = useState('');
+
+  // --- Super Admin Settings ---
+  const [defaultVenue, setDefaultVenue] = useState(state.settings.default_venue);
+  const [defaultLat, setDefaultLat] = useState(String(state.settings.default_lat));
+  const [defaultLng, setDefaultLng] = useState(String(state.settings.default_lng));
+  const [defaultRadius, setDefaultRadius] = useState(String(state.settings.default_radius_m));
+  const [lockoutHours, setLockoutHours] = useState(String(state.settings.lockout_hours));
+
+  const persist = (next: AppState) => {
+    saveLocalState(next);
+    onStateChange(next);
+  };
+
+  // --- Handlers ---
+  const handleGrabCurrentGps = async () => {
+    setGpsLoading(true);
+    try {
+      const fix = await captureCurrentPosition();
+      setGpsLat(fix.lat.toFixed(6));
+      setGpsLng(fix.lng.toFixed(6));
+      notify(`Captured GPS (${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)}) ±${fix.accuracy}m`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to read GPS');
+    } finally {
+      setGpsLoading(false);
+    }
+  };
+
+  const handleCreateLecture = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!courseCode.trim() || !courseTitle.trim()) return;
+    const lec = createLectureObject(
+      {
+        course_code: courseCode.trim().toUpperCase(),
+        course_title: courseTitle.trim(),
+        lecturer_name: lecturerName.trim() || 'Departmental Lecturer',
+        venue_name: venueName.trim() || state.settings.default_venue,
+        lecture_date: lectureDate,
+        start_time: startTime,
+        end_time: endTime,
+        gps_lat: parseFloat(gpsLat) || state.settings.default_lat,
+        gps_lng: parseFloat(gpsLng) || state.settings.default_lng,
+        geofence_radius_m: parseInt(radiusM, 10) || state.settings.default_radius_m,
+      },
+      user.id
+    );
+    persist({ ...state, lectures: [lec, ...state.lectures] });
+    setSelectedLectureId(lec.id);
+    setCourseCode('');
+    setCourseTitle('');
+    setLecturerName('');
+    notify(`Scheduled ${lec.course_code} for ${lec.lecture_date}.`);
+  };
+
+  const handleToggleLecture = (lec: Lecture) => {
+    const updated = toggleLectureWindow(lec, !lec.is_active);
+    persist({
+      ...state,
+      lectures: state.lectures.map((l) => (l.id === lec.id ? updated : l)),
+    });
+    notify(
+      updated.is_active
+        ? `Attendance OPEN for ${lec.course_code} — PIN: ${updated.session_pin}`
+        : `Attendance CLOSED for ${lec.course_code}`
+    );
+  };
+
+  const handleUpdateLectureGps = async (lec: Lecture) => {
+    try {
+      const fix = await captureCurrentPosition();
+      persist({
+        ...state,
+        lectures: state.lectures.map((l) =>
+          l.id === lec.id ? { ...l, gps_lat: fix.lat, gps_lng: fix.lng } : l
+        ),
+      });
+      notify(`Updated ${lec.course_code} GPS to your current venue coordinates.`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not update GPS.');
+    }
+  };
+
+  const handleDeleteLecture = (lectureId: string) => {
+    if (!isSuperAdmin) return;
+    persist({
+      ...state,
+      lectures: state.lectures.filter((l) => l.id !== lectureId),
+      attendance: state.attendance.filter((a) => a.lecture_id !== lectureId),
+    });
+    notify('Lecture and its attendance records deleted.');
+  };
+
+  const handleManualOverride = (student: WhitelistStudent) => {
+    if (!selectedLectureId) return;
+    const already = state.attendance.some(
+      (a) =>
+        a.lecture_id === selectedLectureId &&
+        normalizeRegNo(a.reg_no) === normalizeRegNo(student.reg_no)
+    );
+    if (already) {
+      notify(`${student.full_name} is already marked present for this lecture.`);
+      return;
+    }
+    const matchedUser = state.users.find(
+      (u) => u.reg_no && normalizeRegNo(u.reg_no) === normalizeRegNo(student.reg_no)
+    );
+    const rec: AttendanceRecord = {
+      id: `att-man-${Date.now()}`,
+      lecture_id: selectedLectureId,
+      student_id: matchedUser?.id || student.id,
+      reg_no: student.reg_no,
+      full_name: student.full_name,
+      checked_in_at: new Date().toISOString(),
+      mode: 'manual_override',
+      marked_by: user.id,
+      notes: manualNote.trim() || 'Manual override by CR/Admin',
+    };
+    persist({ ...state, attendance: [rec, ...state.attendance] });
+    notify(`Manually marked ${student.full_name} present.`);
+  };
+
+  const handleDeleteAttendance = (recordId: string) => {
+    if (!isSuperAdmin) return;
+    persist({
+      ...state,
+      attendance: state.attendance.filter((a) => a.id !== recordId),
+    });
+    notify('Attendance record deleted.');
+  };
+
+  const handleAddWhitelistStudent = (e: React.FormEvent) => {
+    e.preventDefault();
+    const norm = normalizeRegNo(newWlReg);
+    if (!norm || !newWlName.trim()) return;
+    if (state.whitelist.some((w) => normalizeRegNo(w.reg_no) === norm)) {
+      notify('A student with this Registration Number already exists on the whitelist.');
+      return;
+    }
+    const nextSn = Math.max(0, ...state.whitelist.map((w) => w.sn)) + 1;
+    const added: WhitelistStudent = {
+      id: `wl-${Date.now()}`,
+      sn: nextSn,
+      reg_no: norm,
+      full_name: newWlName.trim(),
+    };
+    persist({ ...state, whitelist: [...state.whitelist, added] });
+    setNewWlReg('');
+    setNewWlName('');
+    notify(`Added ${added.full_name} (${added.reg_no}) to Master Whitelist.`);
+  };
+
+  const handleSaveWlEdit = (id: string) => {
+    const norm = normalizeRegNo(editWlReg);
+    if (!norm || !editWlName.trim()) return;
+    persist({
+      ...state,
+      whitelist: state.whitelist.map((w) =>
+        w.id === id
+          ? {
+              ...w,
+              reg_no: norm,
+              full_name: editWlName.trim(),
+              needs_reg_update: false,
+              flag_reason: undefined,
+            }
+          : w
+      ),
+    });
+    setEditingWlId(null);
+    notify('Updated student whitelist record.');
+  };
+
+  const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const parsed = parseWhitelistCsv(String(reader.result || ''));
+      if (parsed.length === 0) {
+        notify('No valid rows found in CSV. Use columns: reg_no, full_name');
+        return;
+      }
+      const existingRegs = new Set(state.whitelist.map((w) => normalizeRegNo(w.reg_no)));
+      let nextSn = Math.max(0, ...state.whitelist.map((w) => w.sn)) + 1;
+      const toAdd: WhitelistStudent[] = [];
+      for (const row of parsed) {
+        const norm = normalizeRegNo(row.reg_no);
+        if (!existingRegs.has(norm)) {
+          existingRegs.add(norm);
+          toAdd.push({
+            id: `wl-csv-${Date.now()}-${nextSn}`,
+            sn: nextSn++,
+            reg_no: norm,
+            full_name: row.full_name,
+          });
+        }
+      }
+      persist({ ...state, whitelist: [...state.whitelist, ...toAdd] });
+      notify(`Imported ${toAdd.length} new student(s) into Master Whitelist.`);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleReviewRequest = (reqId: string, approve: boolean) => {
+    const req = state.changeRequests.find((r) => r.id === reqId);
+    if (!req) return;
+    let updatedUsers = state.users;
+    if (approve && req.request_type === 'email_change' && req.requested_value) {
+      // Update email WITHOUT unlinking device_fingerprint!
+      updatedUsers = state.users.map((u) =>
+        u.id === req.student_id ? { ...u, email: req.requested_value!.toLowerCase() } : u
+      );
+    }
+    persist({
+      ...state,
+      users: updatedUsers,
+      changeRequests: state.changeRequests.map((r) =>
+        r.id === reqId
+          ? {
+              ...r,
+              status: approve ? 'approved' : 'rejected',
+              reviewed_by: user.id,
+              reviewed_at: new Date().toISOString(),
+            }
+          : r
+      ),
+    });
+    notify(`Request ${approve ? 'approved (device binding preserved)' : 'rejected'}.`);
+  };
+
+  const handleUnbindDevice = (targetUser: UserProfile) => {
+    persist({
+      ...state,
+      users: state.users.map((u) =>
+        u.id === targetUser.id
+          ? { ...u, device_fingerprint: null, device_label: null, locked_until: null, lock_reason: null }
+          : u
+      ),
+      securityEvents: [
+        {
+          id: `sec-${Date.now()}`,
+          fingerprint: targetUser.device_fingerprint?.slice(0, 8) || 'NONE',
+          owner_user_id: targetUser.id,
+          owner_name: targetUser.full_name,
+          attempted_email: targetUser.email,
+          event_type: 'device_unbound',
+          details: `Emergency device reset & lockout cleared by ${user.full_name} (${user.role}).`,
+          created_at: new Date().toISOString(),
+        },
+        ...state.securityEvents,
+      ],
+    });
+    notify(`Unbound device & cleared any lockout for ${targetUser.full_name}.`);
+  };
+
+  const handleDeleteUserAccount = (targetUser: UserProfile) => {
+    if (!isSuperAdmin || targetUser.id === user.id) return;
+    persist({
+      ...state,
+      users: state.users.filter((u) => u.id !== targetUser.id),
+      whitelist: state.whitelist.map((w) =>
+        w.claimed_by === targetUser.id ? { ...w, claimed_by: null } : w
+      ),
+      attendance: state.attendance.filter((a) => a.student_id !== targetUser.id),
+    });
+    notify(`Deleted account for ${targetUser.full_name}.`);
+  };
+
+  const handleSaveSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isSuperAdmin) return;
+    persist({
+      ...state,
+      settings: {
+        ...state.settings,
+        default_venue: defaultVenue.trim(),
+        default_lat: parseFloat(defaultLat) || state.settings.default_lat,
+        default_lng: parseFloat(defaultLng) || state.settings.default_lng,
+        default_radius_m: parseInt(defaultRadius, 10) || 75,
+        lockout_hours: parseInt(lockoutHours, 10) || 6,
+      },
+    });
+    notify('System settings updated.');
+  };
+
+  // --- Computed ---
+  const selectedLecture = state.lectures.find((l) => l.id === selectedLectureId) || null;
+  const selectedLectureRecords = useMemo(
+    () => state.attendance.filter((a) => a.lecture_id === selectedLectureId),
+    [state.attendance, selectedLectureId]
+  );
+
+  const flaggedCount = useMemo(
+    () => state.whitelist.filter((w) => w.needs_reg_update).length,
+    [state.whitelist]
+  );
+
+  const filteredWhitelist = useMemo(() => {
+    const q = wlSearch.trim().toLowerCase();
+    return state.whitelist.filter((w) => {
+      if (wlFilter === 'flagged' && !w.needs_reg_update) return false;
+      if (wlFilter === 'claimed' && !w.claimed_by) return false;
+      if (!q) return true;
+      return (
+        w.full_name.toLowerCase().includes(q) ||
+        w.reg_no.toLowerCase().includes(q) ||
+        String(w.sn) === q
+      );
+    });
+  }, [state.whitelist, wlSearch, wlFilter]);
+
+  const manualCandidates = useMemo(() => {
+    const q = manualSearch.trim().toLowerCase();
+    if (!q) return [];
+    return state.whitelist
+      .filter(
+        (w) =>
+          w.full_name.toLowerCase().includes(q) || w.reg_no.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [state.whitelist, manualSearch]);
+
+  const pendingReqCount = state.changeRequests.filter((r) => r.status === 'pending').length;
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 pb-12">
+      {/* Header */}
+      <header className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
+                isSuperAdmin
+                  ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                  : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+              }`}
+            >
+              <Shield className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-white">
+                  {isSuperAdmin ? 'Super Admin Console' : 'Course Rep (CR) Dashboard'}
+                </span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">
+                  ESUT MCT
+                </span>
+              </div>
+              <p className="text-xs text-slate-400">{user.email}</p>
+            </div>
+          </div>
+
+          <button
+            onClick={onLogout}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Sign Out
+          </button>
+        </div>
+      </header>
+
+      {/* Toast */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl bg-emerald-600 text-white text-xs font-medium shadow-2xl flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      <div className="max-w-6xl mx-auto px-4 py-5 space-y-5">
+        {/* Top Metrics */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+            <div className="text-xs text-slate-400">Master Whitelist</div>
+            <div className="text-2xl font-bold text-white mt-1">{state.whitelist.length}</div>
+            <div className="text-[11px] text-amber-400 mt-0.5">
+              {flaggedCount} flagged for reg fix
+            </div>
+          </div>
+          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+            <div className="text-xs text-slate-400">Active Lectures</div>
+            <div className="text-2xl font-bold text-emerald-400 mt-1">
+              {state.lectures.filter((l) => l.is_active).length}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              {state.lectures.length} total scheduled
+            </div>
+          </div>
+          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+            <div className="text-xs text-slate-400">Total Check-Ins</div>
+            <div className="text-2xl font-bold text-sky-400 mt-1">{state.attendance.length}</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Online + Offline + Manual</div>
+          </div>
+          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+            <div className="text-xs text-slate-400">Pending Requests</div>
+            <div className="text-2xl font-bold text-amber-400 mt-1">{pendingReqCount}</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              {state.securityEvents.length} security events
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {(
+            [
+              { id: 'schedule', label: 'Schedule & Live ON/OFF', icon: CalendarPlus },
+              { id: 'attendance', label: 'Attendance & Export', icon: ClipboardList },
+              { id: 'whitelist', label: `Whitelist (${state.whitelist.length})`, icon: Users },
+              { id: 'requests', label: `Requests & Devices (${pendingReqCount})`, icon: Smartphone },
+              ...(isSuperAdmin
+                ? [{ id: 'admin' as const, label: 'Super Admin Control', icon: Settings }]
+                : []),
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition border ${
+                tab === id
+                  ? 'bg-emerald-600 text-white border-emerald-500 shadow'
+                  : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* TAB 1: SCHEDULE & LIVE CONTROL */}
+        {tab === 'schedule' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Create Lecture Form */}
+            <form
+              onSubmit={handleCreateLecture}
+              className="lg:col-span-5 rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3.5 h-fit"
+            >
+              <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                <CalendarPlus className="w-4 h-4 text-emerald-400" />
+                Schedule New Lecture
+              </h2>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  required
+                  value={courseCode}
+                  onChange={(e) => setCourseCode(e.target.value)}
+                  placeholder="Course Code (MCT 101)"
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                />
+                <input
+                  type="date"
+                  required
+                  value={lectureDate}
+                  onChange={(e) => setLectureDate(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                />
+              </div>
+
+              <input
+                required
+                value={courseTitle}
+                onChange={(e) => setCourseTitle(e.target.value)}
+                placeholder="Course Title (e.g. Engineering Mechanics)"
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+              />
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  value={lecturerName}
+                  onChange={(e) => setLecturerName(e.target.value)}
+                  placeholder="Lecturer Name"
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                />
+                <input
+                  value={venueName}
+                  onChange={(e) => setVenueName(e.target.value)}
+                  placeholder="Venue / Lecture Hall"
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[10px] text-slate-400">Start Time</label>
+                  <input
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-400">End Time</label>
+                  <input
+                    type="time"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Geofencing Coordinates */}
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-emerald-400" />
+                    Geofence Coordinates
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleGrabCurrentGps}
+                    disabled={gpsLoading}
+                    className="inline-flex items-center gap-1 text-[11px] text-emerald-400 hover:underline"
+                  >
+                    <Crosshair className="w-3 h-3" />
+                    {gpsLoading ? 'Locating...' : 'Use My GPS'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    value={gpsLat}
+                    onChange={(e) => setGpsLat(e.target.value)}
+                    placeholder="Lat"
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-white"
+                  />
+                  <input
+                    value={gpsLng}
+                    onChange={(e) => setGpsLng(e.target.value)}
+                    placeholder="Lng"
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-white"
+                  />
+                  <input
+                    type="number"
+                    value={radiusM}
+                    onChange={(e) => setRadiusM(e.target.value)}
+                    placeholder="Radius (m)"
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-white"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+              >
+                Add Lecture to Schedule
+              </button>
+            </form>
+
+            {/* Lecture List with ON/OFF Switch */}
+            <div className="lg:col-span-7 space-y-3">
+              <h2 className="text-sm font-bold text-white">Scheduled Lectures & Live Window</h2>
+              {state.lectures.map((lec) => {
+                const count = state.attendance.filter((a) => a.lecture_id === lec.id).length;
+                return (
+                  <div
+                    key={lec.id}
+                    className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs font-bold text-emerald-400">
+                            {lec.course_code}
+                          </span>
+                          <span className="text-xs text-slate-400">
+                            {lec.lecture_date} • {lec.start_time}–{lec.end_time}
+                          </span>
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                            {count} present
+                          </span>
+                        </div>
+                        <h3 className="text-sm font-semibold text-white">{lec.course_title}</h3>
+                        <p className="text-xs text-slate-400">
+                          {lec.venue_name} • GPS: {lec.gps_lat.toFixed(4)}, {lec.gps_lng.toFixed(4)}{' '}
+                          ({lec.geofence_radius_m}m)
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={() => handleToggleLecture(lec)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                            lec.is_active
+                              ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                              : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                          }`}
+                        >
+                          <Power className="w-3.5 h-3.5" />
+                          {lec.is_active ? 'Turn OFF' : 'Turn ON'}
+                        </button>
+                        {isSuperAdmin && (
+                          <button
+                            onClick={() => handleDeleteLecture(lec.id)}
+                            title="Delete Lecture"
+                            className="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {lec.is_active && lec.session_pin && (
+                      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                        <div className="flex items-center gap-2 text-xs text-emerald-200">
+                          <KeyRound className="w-4 h-4 text-emerald-400" />
+                          <span>Active Class PIN (announce in hall):</span>
+                          <strong className="font-mono text-base tracking-widest text-white">
+                            {lec.session_pin}
+                          </strong>
+                        </div>
+                        <button
+                          onClick={() => handleUpdateLectureGps(lec)}
+                          className="text-[11px] text-emerald-300 hover:underline flex items-center gap-1"
+                        >
+                          <Crosshair className="w-3 h-3" />
+                          Update Venue GPS
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: ATTENDANCE LISTS, EXPORTS & MANUAL OVERRIDE */}
+        {tab === 'attendance' && (
+          <div className="space-y-5">
+            {/* Controls & Exports */}
+            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <select
+                  value={selectedLectureId}
+                  onChange={(e) => setSelectedLectureId(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                >
+                  {state.lectures.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.course_code} — {l.lecture_date} ({l.start_time})
+                    </option>
+                  ))}
+                </select>
+                {selectedLecture && (
+                  <button
+                    onClick={() =>
+                      exportLectureAttendanceCsv(selectedLecture, selectedLectureRecords)
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Export Lecture CSV
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={exportDate}
+                  onChange={(e) => setExportDate(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                />
+                <button
+                  onClick={() =>
+                    exportDailyCombinedAttendanceCsv(exportDate, state.lectures, state.attendance)
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  Export Combined Day CSV
+                </button>
+              </div>
+            </div>
+
+            {/* Manual Override Box */}
+            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                  <UserCheck className="w-4 h-4 text-emerald-400" />
+                  Manual Attendance Override (Student Without Phone)
+                </h3>
+                <input
+                  value={manualNote}
+                  onChange={(e) => setManualNote(e.target.value)}
+                  placeholder="Reason note"
+                  className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300"
+                />
+              </div>
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  value={manualSearch}
+                  onChange={(e) => setManualSearch(e.target.value)}
+                  placeholder="Search any of the 170 MCT students by name or Reg No to mark present..."
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                />
+              </div>
+              {manualCandidates.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {manualCandidates.map((s) => (
+                    <div
+                      key={s.id}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs"
+                    >
+                      <div>
+                        <div className="font-medium text-white">{s.full_name}</div>
+                        <div className="font-mono text-[11px] text-slate-400">{s.reg_no}</div>
+                      </div>
+                      <button
+                        onClick={() => handleManualOverride(s)}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shrink-0"
+                      >
+                        Mark Present
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Attendance Records Table */}
+            <div className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-white">
+                  Checked-In Students ({selectedLectureRecords.length})
+                </h3>
+              </div>
+              {selectedLectureRecords.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-400">
+                  No students have checked into this lecture yet.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-950 text-slate-400 uppercase text-[10px]">
+                      <tr>
+                        <th className="px-4 py-3">Reg No</th>
+                        <th className="px-4 py-3">Full Name</th>
+                        <th className="px-4 py-3">Time</th>
+                        <th className="px-4 py-3">Mode</th>
+                        <th className="px-4 py-3">Distance</th>
+                        {isSuperAdmin && <th className="px-4 py-3 text-right">Override</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800">
+                      {selectedLectureRecords.map((rec) => (
+                        <tr key={rec.id} className="hover:bg-slate-800/40">
+                          <td className="px-4 py-3 font-mono text-emerald-400">{rec.reg_no}</td>
+                          <td className="px-4 py-3 text-white font-medium">{rec.full_name}</td>
+                          <td className="px-4 py-3 text-slate-400">
+                            {new Date(rec.checked_in_at).toLocaleTimeString()}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 capitalize">
+                              {rec.mode.replace('_', ' ')}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-slate-400">
+                            {rec.distance_m != null ? `${rec.distance_m}m` : '—'}
+                          </td>
+                          {isSuperAdmin && (
+                            <td className="px-4 py-3 text-right">
+                              <button
+                                onClick={() => handleDeleteAttendance(rec.id)}
+                                className="text-rose-400 hover:text-rose-300"
+                                title="Delete Attendance Record"
+                              >
+                                <Trash2 className="w-4 h-4 inline" />
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: MASTER WHITELIST (170 ESUT MCT STUDENTS) */}
+        {tab === 'whitelist' && (
+          <div className="space-y-4">
+            {/* Add Unlisted Student + Bulk CSV */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <form
+                onSubmit={handleAddWhitelistStudent}
+                className="lg:col-span-8 rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col sm:flex-row gap-2.5"
+              >
+                <input
+                  required
+                  value={newWlReg}
+                  onChange={(e) => setNewWlReg(e.target.value)}
+                  placeholder="Reg No (e.g. 2025030229999)"
+                  className="sm:w-48 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                />
+                <input
+                  required
+                  value={newWlName}
+                  onChange={(e) => setNewWlName(e.target.value)}
+                  placeholder="Unlisted / Carryover Student Full Name"
+                  className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  Add Student
+                </button>
+              </form>
+
+              <label className="lg:col-span-4 rounded-2xl bg-slate-900 border border-dashed border-slate-700 hover:border-emerald-500 p-4 flex items-center justify-center gap-2 text-xs text-slate-300 cursor-pointer transition">
+                <Upload className="w-4 h-4 text-emerald-400" />
+                <span>Bulk Import Whitelist CSV</span>
+                <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" />
+              </label>
+            </div>
+
+            {/* Search & Filters */}
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  value={wlSearch}
+                  onChange={(e) => setWlSearch(e.target.value)}
+                  placeholder="Search 170 MCT students by name, Reg No, or S/N..."
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white"
+                />
+              </div>
+              <div className="flex gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: `All (${state.whitelist.length})` },
+                    { id: 'flagged', label: `Flagged (${flaggedCount})` },
+                    {
+                      id: 'claimed',
+                      label: `Registered (${state.whitelist.filter((w) => w.claimed_by).length})`,
+                    },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setWlFilter(f.id)}
+                    className={`px-3 py-2 rounded-xl text-xs font-medium border ${
+                      wlFilter === f.id
+                        ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
+                        : 'bg-slate-900 border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Whitelist Table */}
+            <div className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
+              <div className="overflow-x-auto max-h-[520px]">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-950 text-slate-400 uppercase text-[10px] sticky top-0">
+                    <tr>
+                      <th className="px-4 py-3">S/N</th>
+                      <th className="px-4 py-3">Full Name</th>
+                      <th className="px-4 py-3">Reg No</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Edit</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800">
+                    {filteredWhitelist.map((w) => {
+                      const isEditing = editingWlId === w.id;
+                      return (
+                        <tr key={w.id} className="hover:bg-slate-800/30">
+                          <td className="px-4 py-2.5 text-slate-500 font-mono">{w.sn}</td>
+                          <td className="px-4 py-2.5">
+                            {isEditing ? (
+                              <input
+                                value={editWlName}
+                                onChange={(e) => setEditWlName(e.target.value)}
+                                className="w-full px-2 py-1 rounded bg-slate-950 border border-emerald-500 text-white"
+                              />
+                            ) : (
+                              <div>
+                                <div className="text-white font-medium">{w.full_name}</div>
+                                {w.flag_reason && (
+                                  <div className="text-[10px] text-amber-400">{w.flag_reason}</div>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono">
+                            {isEditing ? (
+                              <input
+                                value={editWlReg}
+                                onChange={(e) => setEditWlReg(e.target.value)}
+                                className="w-40 px-2 py-1 rounded bg-slate-950 border border-emerald-500 text-emerald-300"
+                              />
+                            ) : (
+                              <span
+                                className={
+                                  w.needs_reg_update ? 'text-amber-400' : 'text-emerald-400'
+                                }
+                              >
+                                {w.reg_no}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            {w.needs_reg_update ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px]">
+                                <AlertTriangle className="w-3 h-3" />
+                                Fix Reg No
+                              </span>
+                            ) : w.claimed_by ? (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[10px]">
+                                Registered
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[10px]">
+                                Whitelisted
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            {isEditing ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  onClick={() => handleSaveWlEdit(w.id)}
+                                  className="p-1 rounded bg-emerald-600 text-white"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => setEditingWlId(null)}
+                                  className="p-1 rounded bg-slate-800 text-slate-300"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setEditingWlId(w.id);
+                                  setEditWlReg(w.reg_no);
+                                  setEditWlName(w.full_name);
+                                }}
+                                className="text-slate-400 hover:text-emerald-400"
+                                title="Edit Student Record"
+                              >
+                                <Edit3 className="w-3.5 h-3.5 inline" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: REQUESTS & EMERGENCY DEVICE UNBIND */}
+        {tab === 'requests' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* Profile Change Requests */}
+            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+              <h2 className="text-sm font-bold text-white">Student Profile Update Requests</h2>
+              {state.changeRequests.length === 0 ? (
+                <p className="text-xs text-slate-500 py-6 text-center">
+                  No profile change requests submitted yet.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {state.changeRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-white">
+                          {req.full_name} ({req.reg_no})
+                        </span>
+                        <span className="capitalize px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">
+                          {req.request_type.replace('_', ' ')}
+                        </span>
+                      </div>
+                      {req.requested_value && (
+                        <div className="text-emerald-400 font-mono">
+                          New Value: {req.requested_value}
+                        </div>
+                      )}
+                      <p className="text-slate-400">Reason: {req.reason}</p>
+                      {req.status === 'pending' ? (
+                        <div className="flex gap-2 pt-1">
+                          <button
+                            onClick={() => handleReviewRequest(req.id, true)}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+                          >
+                            Approve (Keep Device Lock)
+                          </button>
+                          <button
+                            onClick={() => handleReviewRequest(req.id, false)}
+                            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="text-[11px] text-slate-500 capitalize">
+                          Status: {req.status}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Bound Student Devices & Emergency Unbind */}
+            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+              <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-emerald-400" />
+                Registered Student Devices & Emergency Reset
+              </h2>
+              <div className="space-y-2.5">
+                {state.users
+                  .filter((u) => u.role === 'student')
+                  .map((stu) => {
+                    const lock = isUserLockedOut(stu);
+                    return (
+                      <div
+                        key={stu.id}
+                        className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <div className="font-semibold text-white">{stu.full_name}</div>
+                          <div className="text-slate-400 font-mono text-[11px]">
+                            {stu.reg_no} • {stu.device_label || 'Not bound yet'}
+                          </div>
+                          {lock.locked && (
+                            <div className="text-rose-400 text-[11px] font-medium mt-0.5">
+                              Locked ({lock.remainingText} left)
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          onClick={() => handleUnbindDevice(stu)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold shrink-0"
+                        >
+                          <Unlock className="w-3.5 h-3.5" />
+                          Reset Device
+                        </button>
+                      </div>
+                    );
+                  })}
+                {state.users.filter((u) => u.role === 'student').length === 0 && (
+                  <p className="text-xs text-slate-500 py-6 text-center">
+                    No student accounts registered yet.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: SUPER ADMIN GOVERNANCE & SYSTEM SETTINGS */}
+        {tab === 'admin' && isSuperAdmin && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* All Accounts & Role Management */}
+              <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+                <h2 className="text-sm font-bold text-white">
+                  All Accounts & Role Override ({state.users.length})
+                </h2>
+                <div className="space-y-2.5 max-h-96 overflow-y-auto">
+                  {state.users.map((u) => (
+                    <div
+                      key={u.id}
+                      className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-white truncate">{u.full_name}</div>
+                        <div className="text-[11px] text-slate-400 truncate">
+                          {u.email} • <span className="uppercase text-emerald-400">{u.role}</span>
+                        </div>
+                      </div>
+                      {u.id !== user.id && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <select
+                            value={u.role}
+                            onChange={(e) =>
+                              onStateChange(
+                                updateUserRole(
+                                  state,
+                                  u.id,
+                                  e.target.value as 'student' | 'cr' | 'super_admin'
+                                )
+                              )
+                            }
+                            className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px] text-white"
+                          >
+                            <option value="student">Student</option>
+                            <option value="cr">Course Rep</option>
+                            <option value="super_admin">Super Admin</option>
+                          </select>
+                          <button
+                            onClick={() => handleDeleteUserAccount(u)}
+                            title="Delete Account"
+                            className="p-1.5 rounded bg-rose-500/15 text-rose-400 hover:bg-rose-500/25"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* System Settings */}
+              <form
+                onSubmit={handleSaveSettings}
+                className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3.5"
+              >
+                <h2 className="text-sm font-bold text-white">
+                  ESUT Geofence & Anti-Proxy Settings
+                </h2>
+                <div className="space-y-1">
+                  <label className="text-[11px] text-slate-400">Default Lecture Venue</label>
+                  <input
+                    value={defaultVenue}
+                    onChange={(e) => setDefaultVenue(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="text-[11px] text-slate-400">Default Lat</label>
+                    <input
+                      value={defaultLat}
+                      onChange={(e) => setDefaultLat(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-slate-400">Default Lng</label>
+                    <input
+                      value={defaultLng}
+                      onChange={(e) => setDefaultLng(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-slate-400">Radius (m)</label>
+                    <input
+                      type="number"
+                      value={defaultRadius}
+                      onChange={(e) => setDefaultRadius(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] text-slate-400">
+                    Anti-Proxy Lockout Duration (Hours)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={48}
+                    value={lockoutHours}
+                    onChange={(e) => setLockoutHours(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                >
+                  Save System Settings
+                </button>
+
+                <div className="pt-3 border-t border-slate-800 text-[11px] text-slate-400">
+                  Backend Mode:{' '}
+                  <strong className={isSupabaseConfigured ? 'text-emerald-400' : 'text-amber-400'}>
+                    {isSupabaseConfigured
+                      ? 'Connected to Live Supabase'
+                      : 'Local Mode (Add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY to connect Supabase)'}
+                  </strong>
+                </div>
+              </form>
+            </div>
+
+            {/* Security Events Audit Log */}
+            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+              <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-rose-400" />
+                Anti-Proxy Security Audit Log ({state.securityEvents.length})
+              </h2>
+              {state.securityEvents.length === 0 ? (
+                <p className="text-xs text-slate-500">No anti-proxy violations recorded.</p>
+              ) : (
+                <div className="space-y-2">
+                  {state.securityEvents.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs flex items-start justify-between gap-2"
+                    >
+                      <div>
+                        <span className="font-mono text-rose-400 uppercase text-[10px]">
+                          {ev.event_type.replace('_', ' ')}
+                        </span>
+                        <p className="text-slate-200 mt-0.5">{ev.details}</p>
+                      </div>
+                      <span className="text-[10px] text-slate-500 shrink-0">
+                        {new Date(ev.created_at).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Phase 2 Module Placeholder: Payment & Textbook Verification */}
+            <div className="rounded-2xl bg-slate-900/60 border border-dashed border-slate-700 p-5 flex items-start gap-3">
+              <CreditCard className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-white">
+                  Phase 2 Module: Payment & Textbook Verification System
+                </h3>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Reserved as a separate integrated module (bank fee schedule, compressed receipt
+                  uploads, SHA-256 duplicate receipt detection, and CR triage queue). Attendance
+                  works independently right now and will connect cleanly when Phase 2 is activated.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
