@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CalendarPlus,
@@ -25,8 +25,16 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
+import {
+  isSoundEnabled,
+  playSystemSound,
+  setSoundEnabled,
+  type SystemSoundType,
+} from '../lib/sound';
 import {
   exportDailyCombinedAttendanceCsv,
   exportLectureAttendanceCsv,
@@ -70,10 +78,43 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const isSuperAdmin = user.role === 'super_admin';
   const [tab, setTab] = useState<StaffTab>('schedule');
   const [toast, setToast] = useState<string | null>(null);
+  const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
 
-  const notify = (msg: string) => {
+  const prevCountsRef = useRef({
+    attendance: state.attendance.length,
+    requests: state.changeRequests.length,
+    security: state.securityEvents.length,
+  });
+
+  // Play subtle system notification sound when new check-ins, requests, or security events arrive
+  useEffect(() => {
+    const prev = prevCountsRef.current;
+    if (state.securityEvents.length > prev.security) {
+      playSystemSound('alert');
+    } else if (
+      state.attendance.length > prev.attendance ||
+      state.changeRequests.length > prev.requests
+    ) {
+      playSystemSound('notify');
+    }
+    prevCountsRef.current = {
+      attendance: state.attendance.length,
+      requests: state.changeRequests.length,
+      security: state.securityEvents.length,
+    };
+  }, [state.attendance.length, state.changeRequests.length, state.securityEvents.length]);
+
+  const notify = (msg: string, sound: SystemSoundType = 'success') => {
+    playSystemSound(sound);
     setToast(msg);
     setTimeout(() => setToast(null), 4000);
+  };
+
+  const handleToggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSoundEnabled(next);
+    if (next) playSystemSound('notify');
   };
 
   // --- Schedule / New Lecture Form ---
@@ -168,7 +209,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     notify(
       updated.is_active
         ? `Attendance OPEN for ${lec.course_code} — PIN: ${updated.session_pin}`
-        : `Attendance CLOSED for ${lec.course_code}`
+        : `Attendance CLOSED for ${lec.course_code}`,
+      updated.is_active ? 'toggle_on' : 'toggle_off'
     );
   };
 
@@ -194,7 +236,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       lectures: state.lectures.filter((l) => l.id !== lectureId),
       attendance: state.attendance.filter((a) => a.lecture_id !== lectureId),
     });
-    notify('Lecture and its attendance records deleted.');
+    notify('Lecture and its attendance records deleted.', 'alert');
   };
 
   const handleManualOverride = (student: WhitelistStudent) => {
@@ -232,7 +274,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       ...state,
       attendance: state.attendance.filter((a) => a.id !== recordId),
     });
-    notify('Attendance record deleted.');
+    notify('Attendance record deleted.', 'alert');
   };
 
   const handleAddWhitelistStudent = (e: React.FormEvent) => {
@@ -371,7 +413,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       ),
       attendance: state.attendance.filter((a) => a.student_id !== targetUser.id),
     });
-    notify(`Deleted account for ${targetUser.full_name}.`);
+    notify(`Deleted account for ${targetUser.full_name}.`, 'alert');
   };
 
   const handleSaveSettings = (e: React.FormEvent) => {
@@ -464,13 +506,29 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             </div>
           </div>
 
-          <button
-            onClick={onLogout}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Sign Out
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              title={soundOn ? 'System sounds ON (click to mute)' : 'System sounds muted (click to enable)'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs transition ${
+                soundOn
+                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
+                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800'
+              }`}
+            >
+              {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{soundOn ? 'Sound On' : 'Muted'}</span>
+            </button>
+
+            <button
+              onClick={onLogout}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sign Out
+            </button>
+          </div>
         </div>
       </header>
 
