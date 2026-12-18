@@ -440,7 +440,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
                 isSuperAdmin
                   ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
-                  : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                  : 'bg-sky-500/15 border-sky-500/30 text-sky-400'
               }`}
             >
               <Shield className="w-5 h-5" />
@@ -448,10 +448,16 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-white">
-                  {isSuperAdmin ? 'Super Admin Console' : 'Course Rep (CR) Dashboard'}
+                  {isSuperAdmin ? 'MCT AD — Super Admin' : 'MCT CR — Course Rep'}
                 </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">
-                  ESUT MCT
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
+                    isSuperAdmin
+                      ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                      : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                  }`}
+                >
+                  {isSuperAdmin ? 'MCT AD' : 'MCT CR'}
                 </span>
               </div>
               <p className="text-xs text-slate-400">{user.email}</p>

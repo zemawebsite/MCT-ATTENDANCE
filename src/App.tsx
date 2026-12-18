@@ -11,11 +11,16 @@ import {
   saveOfflineQueue,
   setSavedSessionUserId,
   type AppState,
+  type PortalKind,
 } from './lib/store';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import type { AttendanceRecord, OfflinePendingCheckIn, UserProfile } from './types';
 
-export const App: React.FC = () => {
+interface AppProps {
+  portal?: PortalKind;
+}
+
+export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
   const [state, setState] = useState<AppState>(() => loadLocalState());
   const [offlineQueue, setOfflineQueue] = useState<OfflinePendingCheckIn[]>(() =>
     loadOfflineQueue()
@@ -24,11 +29,24 @@ export const App: React.FC = () => {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [currentUserId, setCurrentUserId] = useState<string | null>(() =>
-    getSavedSessionUserId()
+    getSavedSessionUserId(portal)
   );
 
-  const currentUser: UserProfile | null =
+  // Validate that saved session matches this portal's required role
+  const rawUser: UserProfile | null =
     state.users.find((u) => u.id === currentUserId) || null;
+  const currentUser: UserProfile | null =
+    rawUser && rawUser.role === portal ? rawUser : null;
+
+  // Keep MCT AS, MCT CR, and MCT AD in real-time sync across tabs in Local Mode
+  useEffect(() => {
+    const onStorage = () => {
+      setState(loadLocalState());
+      setOfflineQueue(loadOfflineQueue());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const syncOfflineCheckIns = useCallback(() => {
     setOfflineQueue((prevQueue) => {
@@ -37,7 +55,6 @@ export const App: React.FC = () => {
         const newRecords: AttendanceRecord[] = [];
         for (const item of prevQueue) {
           const lec = prevState.lectures.find((l) => l.id === item.lecture_id);
-          // Validate cryptographic session token captured during active window
           const alreadyMarked = prevState.attendance.some(
             (a) => a.lecture_id === item.lecture_id && a.student_id === item.student_id
           );
@@ -94,12 +111,15 @@ export const App: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    setSavedSessionUserId(null);
+    setSavedSessionUserId(null, portal);
     setCurrentUserId(null);
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut();
     }
   };
+
+  const portalLabel =
+    portal === 'student' ? 'MCT AS' : portal === 'cr' ? 'MCT CR' : 'MCT AD';
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -107,19 +127,20 @@ export const App: React.FC = () => {
         <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 text-center text-[11px] text-amber-300 flex items-center justify-center gap-1.5">
           <Database className="w-3.5 h-3.5 shrink-0" />
           <span>
-            <strong>Local Mode Active</strong> — All 170 ESUT MCT students pre-loaded. Connect
-            Supabase anytime via GitHub Secrets (<code className="font-mono">VITE_SUPABASE_URL</code>).
+            <strong>{portalLabel} • Local Mode</strong> — Ready for external API & Supabase
+            integration.
           </span>
         </div>
       )}
 
       {!currentUser ? (
         <AuthScreen
+          portal={portal}
           state={state}
           onStateChange={setState}
           onAuthenticated={(u) => setCurrentUserId(u.id)}
         />
-      ) : currentUser.role === 'student' ? (
+      ) : portal === 'student' ? (
         <StudentDashboard
           user={currentUser}
           state={state}

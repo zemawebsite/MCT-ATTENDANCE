@@ -1,0 +1,19 @@
+{
+  "name": "MCT CR — ESUT Course Rep Console",
+  "short_name": "MCT CR",
+  "description": "ESUT Mechatronics Engineering Course Rep (CR) Attendance Management Console.",
+  "theme_color": "#0f172a",
+  "background_color": "#020617",
+  "display": "standalone",
+  "orientation": "portrait",
+  "scope": "/MCT-ATTENDANCE/mct-cr/",
+  "start_url": "/MCT-ATTENDANCE/mct-cr/",
+  "icons": [
+    {
+      "src": "/MCT-ATTENDANCE/icon-mct-cr.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

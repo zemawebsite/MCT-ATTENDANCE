@@ -2,8 +2,10 @@
 
 Official **Mechatronics Engineering (MCT)** Attendance System for Enugu/Ebonyi State University of Science and Technology (ESUT). Built as an offline-first, anti-proxy, geofenced Progressive Web App (PWA).
 
-## Live URL
-- **GitHub Pages**: `https://zemawebsite.github.io/MCT-ATTENDANCE/`
+## Live Web Apps & URLs
+- **MCT AS (Students)**: `https://zemawebsite.github.io/MCT-ATTENDANCE/`
+- **MCT CR (Course Rep)**: `https://zemawebsite.github.io/MCT-ATTENDANCE/mct-cr/`
+- **MCT AD (Super Admin)**: `https://zemawebsite.github.io/MCT-ATTENDANCE/mct-ad/`
 
 ## Key Features
 - **Three Role-Based Dashboards**:

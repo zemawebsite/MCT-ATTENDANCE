@@ -8,34 +8,24 @@ const base = env?.VITE_BASE_PATH || '/MCT-ATTENDANCE/';
 
 export default defineConfig({
   base,
+  build: {
+    rollupOptions: {
+      input: {
+        student: 'index.html',
+        mctCr: 'mct-cr/index.html',
+        mctAd: 'mct-ad/index.html',
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
-      manifest: {
-        name: 'MCT Attendance System — ESUT',
-        short_name: 'MCT AS',
-        description:
-          'Official Mechatronics Engineering (MCT) Attendance System for ESUT — Geofenced, Anti-Proxy, Offline-First PWA.',
-        theme_color: '#0f172a',
-        background_color: '#0f172a',
-        display: 'standalone',
-        orientation: 'portrait',
-        scope: base,
-        start_url: base,
-        icons: [
-          {
-            src: 'icon.svg',
-            sizes: '192x192 512x512',
-            type: 'image/svg+xml',
-            purpose: 'any maskable',
-          },
-        ],
-      },
+      manifest: false, // Each web app (MCT AS, MCT CR, MCT AD) ships its own manifest
+      includeAssets: ['icon-student.svg', 'icon-mct-cr.svg', 'icon-mct-ad.svg'],
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest}'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.supabase\.co\/rest\/v1\/.*/i,

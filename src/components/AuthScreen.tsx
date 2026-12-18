@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardList,
   Cpu,
   KeyRound,
   Lock,
   Mail,
   Phone,
+  Shield,
   ShieldCheck,
   Smartphone,
   User,
@@ -19,21 +21,61 @@ import {
   saveLocalState,
   setSavedSessionUserId,
   type AppState,
+  type PortalKind,
 } from '../lib/store';
 import { isSupabaseConfigured, SUPER_ADMIN_EMAIL } from '../lib/supabase';
 import type { UserProfile } from '../types';
 
 interface AuthScreenProps {
+  portal: PortalKind;
   state: AppState;
   onStateChange: (next: AppState) => void;
   onAuthenticated: (user: UserProfile) => void;
 }
 
+const PORTAL_META = {
+  student: {
+    code: 'MCT AS',
+    title: 'MCT AS — Student Portal',
+    subtitle: 'ESUT Mechatronics Engineering • Offline-First & Anti-Proxy PWA',
+    accentBg: 'bg-emerald-600 hover:bg-emerald-500',
+    iconBox: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 shadow-emerald-950/50',
+    badgeText: 'text-emerald-300',
+    focusBorder: 'focus:border-emerald-500',
+    Icon: Cpu,
+  },
+  cr: {
+    code: 'MCT CR',
+    title: 'MCT CR — Course Rep Console',
+    subtitle: 'Course Representative Portal • ESUT Mechatronics Engineering',
+    accentBg: 'bg-sky-600 hover:bg-sky-500',
+    iconBox: 'bg-sky-500/15 border-sky-500/30 text-sky-400 shadow-sky-950/50',
+    badgeText: 'text-sky-300',
+    focusBorder: 'focus:border-sky-500',
+    Icon: ClipboardList,
+  },
+  super_admin: {
+    code: 'MCT AD',
+    title: 'MCT AD — Super Admin',
+    subtitle: 'System Governance & Override Console • ESUT Mechatronics Engineering',
+    accentBg: 'bg-amber-600 hover:bg-amber-500',
+    iconBox: 'bg-amber-500/15 border-amber-500/30 text-amber-400 shadow-amber-950/50',
+    badgeText: 'text-amber-300',
+    focusBorder: 'focus:border-amber-500',
+    Icon: Shield,
+  },
+} as const;
+
 export const AuthScreen: React.FC<AuthScreenProps> = ({
+  portal,
   state,
   onStateChange,
   onAuthenticated,
 }) => {
+  const meta = PORTAL_META[portal];
+  const BrandIcon = meta.Icon;
+  const isStudentPortal = portal === 'student';
+
   const [mode, setMode] = useState<'login' | 'signup' | 'verify'>('login');
   const [fp, setFp] = useState<DeviceFingerprintResult | null>(null);
 
@@ -41,7 +83,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  // Signup fields
+  // Signup fields (Student portal only)
   const [regNo, setRegNo] = useState('');
   const [fullName, setFullName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
@@ -67,7 +109,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setInfo(null);
     setBusy(true);
     try {
-      const res = await authenticateWithDeviceLock(state, email, password);
+      const res = await authenticateWithDeviceLock(state, email, password, portal);
       onStateChange(res.nextState);
       if (!res.ok || !res.user) {
         setError(res.error || 'Unable to sign in.');
@@ -129,17 +171,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       ),
     };
     saveLocalState(nextState);
-    setSavedSessionUserId(pendingUserId);
+    setSavedSessionUserId(pendingUserId, 'student');
     onStateChange(nextState);
     const verifiedUser = nextState.users.find((u) => u.id === pendingUserId);
     if (verifiedUser) onAuthenticated(verifiedUser);
-  };
-
-  const quickFill = (targetEmail: string, targetPass: string) => {
-    setMode('login');
-    setEmail(targetEmail);
-    setPassword(targetPass);
-    setError(null);
   };
 
   return (
@@ -147,31 +182,38 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       <div className="w-full max-w-md space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 shadow-lg shadow-emerald-950/50">
-            <Cpu className="w-8 h-8" />
+          <div
+            className={`inline-flex items-center justify-center w-14 h-14 rounded-2xl border shadow-lg ${meta.iconBox}`}
+          >
+            <BrandIcon className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            MCT Attendance System
-          </h1>
-          <p className="text-xs text-slate-400">
-            Mechatronics Engineering (MCT) • ESUT • Anti-Proxy & Offline-First PWA
-          </p>
+          <div>
+            <span
+              className={`inline-block text-[11px] font-mono font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-800 ${meta.badgeText} mb-1.5`}
+            >
+              {meta.code}
+            </span>
+            <h1 className="text-2xl font-bold tracking-tight text-white">{meta.title}</h1>
+            <p className="text-xs text-slate-400 mt-1">{meta.subtitle}</p>
+          </div>
         </div>
 
         {/* Device Fingerprint Banner */}
         <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
           <div className="flex items-center gap-2 text-slate-300">
-            <Smartphone className="w-4 h-4 text-emerald-400 shrink-0" />
+            <Smartphone className={`w-4 h-4 shrink-0 ${meta.badgeText}`} />
             <span className="truncate">{fp ? fp.label : 'Detecting device...'}</span>
           </div>
-          <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
+          <span
+            className={`font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 shrink-0 ${meta.badgeText}`}
+          >
             {fp ? fp.shortId : '...'}
           </span>
         </div>
 
         {/* Main Auth Card */}
         <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 shadow-2xl space-y-5">
-          {mode !== 'verify' && (
+          {isStudentPortal && mode !== 'verify' && (
             <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800">
               <button
                 type="button"
@@ -231,8 +273,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@gmail.com"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+                    placeholder={
+                      portal === 'super_admin'
+                        ? SUPER_ADMIN_EMAIL
+                        : portal === 'cr'
+                        ? 'cr.mct@esut.edu.ng'
+                        : 'you@gmail.com'
+                    }
+                    className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none ${meta.focusBorder}`}
                   />
                 </div>
               </div>
@@ -247,7 +295,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+                    className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none ${meta.focusBorder}`}
                   />
                 </div>
               </div>
@@ -255,21 +303,29 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-sm transition flex items-center justify-center gap-2"
+                className={`w-full py-2.5 rounded-xl ${meta.accentBg} disabled:opacity-50 text-white font-semibold text-sm transition flex items-center justify-center gap-2`}
               >
                 <ShieldCheck className="w-4 h-4" />
-                {busy ? 'Verifying Device & Credentials...' : 'Sign In Securely'}
+                {busy
+                  ? 'Verifying Credentials...'
+                  : portal === 'student'
+                  ? 'Sign In to MCT AS'
+                  : portal === 'cr'
+                  ? 'Sign In to MCT CR'
+                  : 'Sign In to MCT AD'}
               </button>
 
-              <p className="text-[11px] text-slate-400 text-center leading-relaxed">
-                <strong className="text-amber-400">Anti-Proxy Policy:</strong> 1 phone = 1 student
-                account. Attempting to sign into a second account on this device triggers a{' '}
-                <strong>{state.settings.lockout_hours}-hour lockout</strong>.
-              </p>
+              {isStudentPortal && (
+                <p className="text-[11px] text-slate-400 text-center leading-relaxed">
+                  <strong className="text-amber-400">Anti-Proxy Policy:</strong> 1 phone = 1
+                  student account. Attempting to sign into a second account on this device triggers
+                  a <strong>{state.settings.lockout_hours}-hour lockout</strong>.
+                </p>
+              )}
             </form>
           )}
 
-          {mode === 'signup' && (
+          {isStudentPortal && mode === 'signup' && (
             <form onSubmit={handleSignup} className="space-y-3.5">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-slate-300">
@@ -364,7 +420,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </form>
           )}
 
-          {mode === 'verify' && (
+          {isStudentPortal && mode === 'verify' && (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
               <div className="text-center space-y-1">
                 <KeyRound className="w-8 h-8 text-emerald-400 mx-auto" />
@@ -400,38 +456,51 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           )}
         </div>
 
-        {/* Quick Staff Demo Access in Local Mode */}
+        {/* Local Mode Helper (Scoped strictly to THIS web app only) */}
         {!isSupabaseConfigured && mode === 'login' && (
-          <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-wider font-semibold text-amber-400">
-                Local Mode • Quick Role Test
-              </span>
-              <span className="text-[11px] text-slate-500">170 MCT students loaded</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-4 space-y-2">
+            {portal === 'student' && (
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                <strong className="text-emerald-400">Student Sign-Up Ready:</strong> All 170 ESUT
+                MCT students are pre-loaded. Switch to <strong>Student Sign Up</strong> and use any
+                Reg No & Name from the class list (e.g.{' '}
+                <span className="font-mono text-slate-200">2025030224224</span> — Aga Munachi Aga).
+              </p>
+            )}
+            {portal === 'cr' && (
               <button
                 type="button"
-                onClick={() => quickFill(SUPER_ADMIN_EMAIL, 'admin1234')}
-                className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-left text-xs transition border border-slate-700"
+                onClick={() => {
+                  setEmail('cr.mct@esut.edu.ng');
+                  setPassword('cr1234');
+                  setError(null);
+                }}
+                className="w-full px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-left text-xs transition border border-slate-700 flex items-center justify-between"
               >
-                <div className="font-semibold text-white">Super Admin</div>
-                <div className="text-[10px] text-slate-400 truncate">{SUPER_ADMIN_EMAIL}</div>
+                <div>
+                  <div className="font-semibold text-sky-300">Fill Local MCT CR Account</div>
+                  <div className="text-[10px] text-slate-400">cr.mct@esut.edu.ng</div>
+                </div>
+                <span className="text-[10px] font-mono text-slate-400">cr1234</span>
               </button>
+            )}
+            {portal === 'super_admin' && (
               <button
                 type="button"
-                onClick={() => quickFill('cr.mct@esut.edu.ng', 'cr1234')}
-                className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-left text-xs transition border border-slate-700"
+                onClick={() => {
+                  setEmail(SUPER_ADMIN_EMAIL);
+                  setPassword('admin1234');
+                  setError(null);
+                }}
+                className="w-full px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-left text-xs transition border border-slate-700 flex items-center justify-between"
               >
-                <div className="font-semibold text-white">Course Rep (CR)</div>
-                <div className="text-[10px] text-slate-400 truncate">cr.mct@esut.edu.ng</div>
+                <div>
+                  <div className="font-semibold text-amber-300">Fill Local MCT AD Account</div>
+                  <div className="text-[10px] text-slate-400">{SUPER_ADMIN_EMAIL}</div>
+                </div>
+                <span className="text-[10px] font-mono text-slate-400">admin1234</span>
               </button>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Students can sign up directly using any Reg No & Name from the ESUT MCT class list
-              (e.g. <span className="font-mono text-slate-300">2025030224224</span> — Aga Munachi
-              Aga).
-            </p>
+            )}
           </div>
         )}
       </div>

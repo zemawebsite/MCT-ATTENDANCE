@@ -1,0 +1,19 @@
+{
+  "name": "MCT AS — ESUT Student Attendance",
+  "short_name": "MCT AS",
+  "description": "ESUT Mechatronics Engineering (MCT) Student Attendance Portal — Offline-First & Anti-Proxy PWA.",
+  "theme_color": "#0f172a",
+  "background_color": "#020617",
+  "display": "standalone",
+  "orientation": "portrait",
+  "scope": "/MCT-ATTENDANCE/",
+  "start_url": "/MCT-ATTENDANCE/",
+  "icons": [
+    {
+      "src": "/MCT-ATTENDANCE/icon-student.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

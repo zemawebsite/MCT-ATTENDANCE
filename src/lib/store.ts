@@ -217,18 +217,24 @@ export function saveOfflineQueue(queue: OfflinePendingCheckIn[]): void {
   }
 }
 
-export function getSavedSessionUserId(): string | null {
+export type PortalKind = 'student' | 'cr' | 'super_admin';
+
+export function getSavedSessionUserId(portal: PortalKind = 'student'): string | null {
   try {
-    return localStorage.getItem(SESSION_KEY);
+    return localStorage.getItem(`${SESSION_KEY}_${portal}`);
   } catch {
     return null;
   }
 }
 
-export function setSavedSessionUserId(userId: string | null): void {
+export function setSavedSessionUserId(
+  userId: string | null,
+  portal: PortalKind = 'student'
+): void {
   try {
-    if (userId) localStorage.setItem(SESSION_KEY, userId);
-    else localStorage.removeItem(SESSION_KEY);
+    const key = `${SESSION_KEY}_${portal}`;
+    if (userId) localStorage.setItem(key, userId);
+    else localStorage.removeItem(key);
   } catch {
     // Ignore
   }
@@ -279,7 +285,8 @@ export function namesRoughlyMatch(inputName: string, officialName: string): bool
 export async function authenticateWithDeviceLock(
   state: AppState,
   emailInput: string,
-  passwordInput: string
+  passwordInput: string,
+  portal: PortalKind = 'student'
 ): Promise<{
   ok: boolean;
   user?: UserProfile;
@@ -298,6 +305,32 @@ export async function authenticateWithDeviceLock(
 
   if (!isSupabaseConfigured && targetUser.password_hash !== passwordInput) {
     return { ok: false, error: 'Incorrect password. Please try again.', nextState };
+  }
+
+  // Enforce strict portal role separation (MCT AS vs MCT CR vs MCT AD)
+  if (portal === 'student' && targetUser.role !== 'student') {
+    return {
+      ok: false,
+      error:
+        targetUser.role === 'cr'
+          ? 'This is the Student Portal (MCT AS). Course Reps must sign in on MCT CR.'
+          : 'This is the Student Portal (MCT AS). Super Admins must sign in on MCT AD.',
+      nextState,
+    };
+  }
+  if (portal === 'cr' && targetUser.role !== 'cr') {
+    return {
+      ok: false,
+      error: 'Access denied. MCT CR is restricted to authorized Course Reps only.',
+      nextState,
+    };
+  }
+  if (portal === 'super_admin' && targetUser.role !== 'super_admin') {
+    return {
+      ok: false,
+      error: 'Access denied. MCT AD is restricted to the Super Admin only.',
+      nextState,
+    };
   }
 
   // Check if target account is currently under a 6-hour lockout
@@ -405,7 +438,7 @@ export async function authenticateWithDeviceLock(
   }
 
   const updatedUser = nextState.users.find((u) => u.id === targetUser.id)!;
-  setSavedSessionUserId(updatedUser.id);
+  setSavedSessionUserId(updatedUser.id, portal);
   saveLocalState(nextState);
 
   if (isSupabaseConfigured && supabase) {
