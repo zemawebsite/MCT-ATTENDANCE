@@ -639,7 +639,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                     Once verified, your MCT AS account is permanently bound to this physical phone (
                     <span className="text-emerald-400 font-medium">{fp?.label || 'This Device'}</span>
                     , ID <span className="font-mono text-emerald-300">{fp?.shortId || '...'}</span>
-                    ). Your device details will be registered with MCT CR and MCT AD.
+                    ). Your device details will be registered with your Course Rep.
                   </p>
                 </div>
                 <div className="flex items-start gap-2.5">
@@ -664,7 +664,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                   <span className="font-mono font-bold text-amber-400">4.</span>
                   <p>
                     <strong className="text-white">Lost or Damaged Phone:</strong> Contact your
-                    Course Rep (MCT CR) or Admin (MCT AD) for an Emergency Device Reset.
+                    Course Rep for an Emergency Device Reset.
                   </p>
                 </div>
               </div>
@@ -678,7 +678,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                 />
                 <span>
                   I have read and agree to the MCT AS Student Portal Instructions and Anti-Proxy
-                  Device Policy, and consent to registering this device with MCT CR & MCT AD.
+                  Device Policy, and consent to registering this device with my Course Rep.
                 </span>
               </label>
 
