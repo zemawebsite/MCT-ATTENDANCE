@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
   CalendarPlus,
   Check,
   CheckCircle2,
   ClipboardList,
-  CreditCard,
   Crosshair,
   Download,
   Edit3,
   FileSpreadsheet,
+  FolderOpen,
   KeyRound,
   LogOut,
   MapPin,
@@ -30,8 +31,11 @@ import {
   X,
 } from 'lucide-react';
 import {
+  enableSoundAndNotifications,
+  isNotificationsSetupDone,
   isSoundEnabled,
   playSystemSound,
+  sendLiveNotification,
   setSoundEnabled,
   type SystemSoundType,
 } from '../lib/sound';
@@ -50,8 +54,12 @@ import {
   updateUserRole,
   type AppState,
 } from '../lib/store';
-import { isSupabaseConfigured } from '../lib/supabase';
 import type { AttendanceRecord, Lecture, UserProfile, WhitelistStudent } from '../types';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
 
 interface StaffDashboardProps {
   user: UserProfile;
@@ -76,33 +84,107 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   onLogout,
 }) => {
   const isSuperAdmin = user.role === 'super_admin';
+  const appShortName = isSuperAdmin ? 'MCT AD' : 'MCT CR';
   const [tab, setTab] = useState<StaffTab>('schedule');
   const [toast, setToast] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
+  const [notifySetupDone, setNotifySetupDone] = useState<boolean>(() =>
+    isNotificationsSetupDone()
+  );
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true ||
+      localStorage.getItem(`mct_installed_${isSuperAdmin ? 'ad' : 'cr'}`) === 'true'
+    );
+  });
+
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setInstallPrompt(null);
+      setIsInstalled(true);
+      try {
+        localStorage.setItem(`mct_installed_${isSuperAdmin ? 'ad' : 'cr'}`, 'true');
+      } catch {
+        // Ignore
+      }
+    };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, [isSuperAdmin]);
 
   const prevCountsRef = useRef({
+    users: state.users.length,
     attendance: state.attendance.length,
     requests: state.changeRequests.length,
     security: state.securityEvents.length,
   });
 
-  // Play subtle system notification sound when new check-ins, requests, or security events arrive
+  // Live notification + default system sound when students sign up, mark attendance, or send requests
   useEffect(() => {
     const prev = prevCountsRef.current;
     if (state.securityEvents.length > prev.security) {
-      playSystemSound('alert');
-    } else if (
-      state.attendance.length > prev.attendance ||
-      state.changeRequests.length > prev.requests
-    ) {
-      playSystemSound('notify');
+      const latest = state.securityEvents[0];
+      sendLiveNotification(
+        `${appShortName} Security Alert`,
+        latest?.details || 'Anti-proxy security event recorded.',
+        'alert'
+      );
+      setToast(`Security Alert: ${latest?.details || 'Anti-proxy violation detected'}`);
+      setTimeout(() => setToast(null), 5000);
+    } else if (state.users.length > prev.users) {
+      const newest = state.users[0];
+      sendLiveNotification(
+        `${appShortName} — New Student Sign-Up`,
+        `${newest?.full_name || 'A student'} (${newest?.reg_no || ''}) just signed up.`,
+        'notify'
+      );
+      setToast(`New Sign-Up: ${newest?.full_name || 'Student registered'}`);
+      setTimeout(() => setToast(null), 5000);
+    } else if (state.attendance.length > prev.attendance) {
+      const latest = state.attendance[0];
+      const lec = state.lectures.find((l) => l.id === latest?.lecture_id);
+      sendLiveNotification(
+        `${appShortName} — New Attendance Check-In`,
+        `${latest?.full_name || 'A student'} marked attendance for ${lec?.course_code || 'class'}.`,
+        'notify'
+      );
+      setToast(`Attendance Marked: ${latest?.full_name} (${lec?.course_code || 'Class'})`);
+      setTimeout(() => setToast(null), 5000);
+    } else if (state.changeRequests.length > prev.requests) {
+      const latest = state.changeRequests[0];
+      sendLiveNotification(
+        `${appShortName} — New Student Request`,
+        `${latest?.full_name || 'A student'} submitted a profile update request.`,
+        'notify'
+      );
+      setToast(`New Request from ${latest?.full_name || 'student'}`);
+      setTimeout(() => setToast(null), 5000);
     }
     prevCountsRef.current = {
+      users: state.users.length,
       attendance: state.attendance.length,
       requests: state.changeRequests.length,
       security: state.securityEvents.length,
     };
-  }, [state.attendance.length, state.changeRequests.length, state.securityEvents.length]);
+  }, [
+    appShortName,
+    state.users,
+    state.attendance,
+    state.changeRequests,
+    state.securityEvents,
+    state.lectures,
+  ]);
 
   const notify = (msg: string, sound: SystemSoundType = 'success') => {
     playSystemSound(sound);
@@ -115,6 +197,39 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     setSoundOn(next);
     setSoundEnabled(next);
     if (next) playSystemSound('notify');
+  };
+
+  const handleInstallApp = async () => {
+    if (installPrompt) {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        setInstallPrompt(null);
+        setIsInstalled(true);
+        try {
+          localStorage.setItem(`mct_installed_${isSuperAdmin ? 'ad' : 'cr'}`, 'true');
+        } catch {
+          // Ignore
+        }
+        notify(`${appShortName} installed successfully!`);
+      }
+    } else {
+      setIsInstalled(true);
+      try {
+        localStorage.setItem(`mct_installed_${isSuperAdmin ? 'ad' : 'cr'}`, 'true');
+      } catch {
+        // Ignore
+      }
+      notify(`Use your browser menu → "Add to Home Screen / Install ${appShortName}"`);
+    }
+  };
+
+  const handleEnableNotifications = async () => {
+    await enableSoundAndNotifications();
+    setSoundOn(true);
+    setNotifySetupDone(true);
+    setToast(`Live sound & notifications enabled for ${appShortName}!`);
+    setTimeout(() => setToast(null), 4000);
   };
 
   // --- Schedule / New Lecture Form ---
@@ -440,6 +555,28 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     [state.attendance, selectedLectureId]
   );
 
+  // Per-course dedicated attendance storage summary
+  const courseBuckets = useMemo(() => {
+    const map = new Map<
+      string,
+      { course_code: string; course_title: string; sessions: number; checkins: number; latestLectureId: string }
+    >();
+    for (const lec of state.lectures) {
+      const code = lec.course_code.toUpperCase();
+      const existing = map.get(code) || {
+        course_code: code,
+        course_title: lec.course_title,
+        sessions: 0,
+        checkins: 0,
+        latestLectureId: lec.id,
+      };
+      existing.sessions += 1;
+      existing.checkins += state.attendance.filter((a) => a.lecture_id === lec.id).length;
+      map.set(code, existing);
+    }
+    return Array.from(map.values()).sort((a, b) => a.course_code.localeCompare(b.course_code));
+  }, [state.lectures, state.attendance]);
+
   const flaggedCount = useMemo(
     () => state.whitelist.filter((w) => w.needs_reg_update).length,
     [state.whitelist]
@@ -541,6 +678,46 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       )}
 
       <div className="max-w-6xl mx-auto px-4 py-5 space-y-5">
+        {/* Smart Setup Bar: Disappears automatically once BOTH Install and Sound/Notifications are enabled */}
+        {(!isInstalled || !notifySetupDone) && (
+          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-white">
+                Quick {appShortName} Setup
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Install the app and enable live sound alerts for student sign-ups and attendance.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {!isInstalled && (
+                <button
+                  type="button"
+                  onClick={handleInstallApp}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-white text-xs font-semibold transition ${
+                    isSuperAdmin
+                      ? 'bg-amber-600 hover:bg-amber-500'
+                      : 'bg-sky-600 hover:bg-sky-500'
+                  }`}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Install {appShortName} App
+                </button>
+              )}
+              {!notifySetupDone && (
+                <button
+                  type="button"
+                  onClick={handleEnableNotifications}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                  Enable Sound & Notifications
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Top Metrics */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
@@ -805,6 +982,41 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         {/* TAB 2: ATTENDANCE LISTS, EXPORTS & MANUAL OVERRIDE */}
         {tab === 'attendance' && (
           <div className="space-y-5">
+            {/* Per-Course Dedicated Storage Buckets */}
+            {courseBuckets.length > 0 && (
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <FolderOpen className="w-3.5 h-3.5 text-emerald-400" />
+                  Course Attendance Storage ({courseBuckets.length} Courses)
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {courseBuckets.map((c) => (
+                    <button
+                      key={c.course_code}
+                      type="button"
+                      onClick={() => setSelectedLectureId(c.latestLectureId)}
+                      className="text-left rounded-xl bg-slate-900 hover:bg-slate-800/80 border border-slate-800 p-3.5 transition space-y-1"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-bold text-emerald-400">
+                          {c.course_code}
+                        </span>
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                          {c.checkins} records
+                        </span>
+                      </div>
+                      <div className="text-xs text-white font-medium truncate">
+                        {c.course_title}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {c.sessions} lecture session(s) stored
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Controls & Exports */}
             <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex items-center gap-2 flex-wrap">
@@ -870,7 +1082,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 <input
                   value={manualSearch}
                   onChange={(e) => setManualSearch(e.target.value)}
-                  placeholder="Search any of the 170 MCT students by name or Reg No to mark present..."
+                  placeholder="Search MCT students by name or Reg No to mark present..."
                   className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
                 />
               </div>
@@ -1004,7 +1216,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 <input
                   value={wlSearch}
                   onChange={(e) => setWlSearch(e.target.value)}
-                  placeholder="Search 170 MCT students by name, Reg No, or S/N..."
+                  placeholder="Search MCT students by name, Reg No, or S/N..."
                   className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white"
                 />
               </div>
@@ -1306,7 +1518,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3.5"
               >
                 <h2 className="text-sm font-bold text-white">
-                  ESUT Geofence & Anti-Proxy Settings
+                  MCT Geofence & Anti-Proxy Settings
                 </h2>
                 <div className="space-y-1">
                   <label className="text-[11px] text-slate-400">Default Lecture Venue</label>
@@ -1362,14 +1574,6 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 >
                   Save System Settings
                 </button>
-
-                <div className="pt-3 border-t border-slate-800 text-[11px] text-slate-400">
-                  Cloud Database:{' '}
-                  <strong className="text-emerald-400">
-                    Cloudflare D1 (MCT) Live
-                    {isSupabaseConfigured ? ' + Supabase (MCT) Connected' : ''}
-                  </strong>
-                </div>
               </form>
             </div>
 
@@ -1401,21 +1605,6 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   ))}
                 </div>
               )}
-            </div>
-
-            {/* Phase 2 Module Placeholder: Payment & Textbook Verification */}
-            <div className="rounded-2xl bg-slate-900/60 border border-dashed border-slate-700 p-5 flex items-start gap-3">
-              <CreditCard className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <h3 className="text-sm font-semibold text-white">
-                  Phase 2 Module: Payment & Textbook Verification System
-                </h3>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Reserved as a separate integrated module (bank fee schedule, compressed receipt
-                  uploads, SHA-256 duplicate receipt detection, and CR triage queue). Attendance
-                  works independently right now and will connect cleanly when Phase 2 is activated.
-                </p>
-              </div>
             </div>
           </div>
         )}

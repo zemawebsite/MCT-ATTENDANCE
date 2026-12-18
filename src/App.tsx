@@ -52,7 +52,7 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
     void pull();
     const timer = window.setInterval(() => {
       void pull();
-    }, 15000);
+    }, 8000);
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -141,7 +141,7 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      <InstallAppBanner portal={portal} />
+      {portal === 'student' && <InstallAppBanner portal={portal} />}
 
       {!currentUser ? (
         <AuthScreen

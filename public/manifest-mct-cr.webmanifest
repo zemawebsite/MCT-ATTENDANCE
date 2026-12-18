@@ -1,8 +1,8 @@
 {
   "id": "/MCT-ATTENDANCE/app-mct-cr",
-  "name": "MCT CR — ESUT Course Rep Console",
+  "name": "MCT CR — Course Rep Console",
   "short_name": "MCT CR",
-  "description": "ESUT Mechatronics Engineering Course Rep (CR) Management Console.",
+  "description": "Mechatronics Engineering (MCT) Course Rep Management Console.",
   "theme_color": "#0c4a6e",
   "background_color": "#020617",
   "display": "standalone",

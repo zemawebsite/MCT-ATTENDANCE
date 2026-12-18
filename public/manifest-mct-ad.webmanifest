@@ -1,8 +1,8 @@
 {
   "id": "/MCT-ATTENDANCE/app-mct-ad",
-  "name": "MCT AD — ESUT Super Admin Console",
+  "name": "MCT AD — Super Admin Console",
   "short_name": "MCT AD",
-  "description": "ESUT Mechatronics Engineering Super Admin Governance & Override Console.",
+  "description": "Mechatronics Engineering (MCT) Super Admin Governance Console.",
   "theme_color": "#451a03",
   "background_color": "#020617",
   "display": "standalone",

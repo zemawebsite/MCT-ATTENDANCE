@@ -1,4 +1,3 @@
-import { ESUT_MCT_WHITELIST } from '../data/whitelistSeed';
 import { pushCloudState } from './cloudSync';
 import {
   generateSessionPin,
@@ -35,129 +34,12 @@ export interface AppState {
   settings: SystemSettings;
 }
 
-function todayIso(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
 function createInitialState(): AppState {
-  const today = todayIso();
-  const whitelist: WhitelistStudent[] = ESUT_MCT_WHITELIST.map((item) => ({
-    id: `wl-${item.sn}`,
-    sn: item.sn,
-    reg_no: item.reg_no,
-    full_name: item.full_name,
-    moa: item.moa,
-    sex: item.sex,
-    lga: item.lga,
-    state_of_origin: item.state_of_origin,
-    nationality: item.nationality,
-    needs_reg_update: item.needs_reg_update,
-    flag_reason: item.flag_reason,
-    claimed_by: item.reg_no === '2025030227489' ? 'usr-super-admin' : null,
-  }));
-
-  const users: UserProfile[] = [
-    {
-      id: 'usr-super-admin',
-      reg_no: '2025030227489',
-      full_name: 'Nwajiaku Wisdom Chikamso',
-      email: SUPER_ADMIN_EMAIL,
-      phone: '',
-      role: 'super_admin',
-      email_verified: true,
-      device_fingerprint: null,
-      device_label: null,
-      locked_until: null,
-      password_hash: 'admin1234',
-      created_at: new Date().toISOString(),
-    },
-    {
-      id: 'usr-cr-demo',
-      reg_no: '2025030229444',
-      full_name: 'Adekunle Oluwatobi Great (Course Rep)',
-      email: 'cr.mct@esut.edu.ng',
-      phone: '08000000001',
-      role: 'cr',
-      email_verified: true,
-      device_fingerprint: null,
-      device_label: null,
-      locked_until: null,
-      password_hash: 'cr1234',
-      created_at: new Date().toISOString(),
-    },
-  ];
-
-  const lectures: Lecture[] = [
-    {
-      id: 'lec-mct-101',
-      course_code: 'MCT 101',
-      course_title: 'Introduction to Mechatronics Engineering',
-      lecturer_name: 'Engr. Dr. O. Nwosu',
-      venue_name: ESUT_DEFAULT_COORDS.venue,
-      lecture_date: today,
-      start_time: '08:00',
-      end_time: '10:00',
-      is_active: true,
-      session_token: generateSessionToken(),
-      session_pin: '482910',
-      opened_at: new Date().toISOString(),
-      closed_at: null,
-      gps_lat: ESUT_DEFAULT_COORDS.lat,
-      gps_lng: ESUT_DEFAULT_COORDS.lng,
-      geofence_radius_m: ESUT_DEFAULT_COORDS.radius_m,
-      created_by: 'usr-cr-demo',
-      created_at: new Date().toISOString(),
-    },
-    {
-      id: 'lec-eng-102',
-      course_code: 'GET 102',
-      course_title: 'Engineering Graphics & Solid Modelling',
-      lecturer_name: 'Engr. C. Eze',
-      venue_name: 'ESUT Engineering Drawing Studio',
-      lecture_date: today,
-      start_time: '11:00',
-      end_time: '13:00',
-      is_active: false,
-      session_token: null,
-      session_pin: null,
-      opened_at: null,
-      closed_at: null,
-      gps_lat: ESUT_DEFAULT_COORDS.lat,
-      gps_lng: ESUT_DEFAULT_COORDS.lng,
-      geofence_radius_m: ESUT_DEFAULT_COORDS.radius_m,
-      created_by: 'usr-cr-demo',
-      created_at: new Date().toISOString(),
-    },
-    {
-      id: 'lec-mth-101',
-      course_code: 'MTH 101',
-      course_title: 'Elementary Mathematics I (Algebra & Trigonometry)',
-      lecturer_name: 'Prof. E. Okafor',
-      venue_name: 'ESUT Faculty of Engineering Auditorium',
-      lecture_date: today,
-      start_time: '14:00',
-      end_time: '16:00',
-      is_active: false,
-      session_token: null,
-      session_pin: null,
-      opened_at: null,
-      closed_at: null,
-      gps_lat: ESUT_DEFAULT_COORDS.lat,
-      gps_lng: ESUT_DEFAULT_COORDS.lng,
-      geofence_radius_m: ESUT_DEFAULT_COORDS.radius_m,
-      created_by: 'usr-cr-demo',
-      created_at: new Date().toISOString(),
-    },
-  ];
-
+  // All student whitelist records, users, lectures, and attendance load directly from the live database.
   return {
-    whitelist,
-    users,
-    lectures,
+    whitelist: [],
+    users: [],
+    lectures: [],
     attendance: [],
     changeRequests: [],
     securityEvents: [],
@@ -176,18 +58,8 @@ function createInitialState(): AppState {
 export function loadLocalState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const initial = createInitialState();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-      return initial;
-    }
-    const parsed = JSON.parse(raw) as AppState;
-    if (!parsed.whitelist || parsed.whitelist.length === 0) {
-      const initial = createInitialState();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-      return initial;
-    }
-    return parsed;
+    if (!raw) return createInitialState();
+    return JSON.parse(raw) as AppState;
   } catch {
     return createInitialState();
   }
@@ -475,7 +347,7 @@ export async function registerStudentAccount(
   if (!normInput || normInput.length < 10) {
     return {
       ok: false,
-      error: 'Enter your complete ESUT Registration Number (e.g., 2025030227489). If yours is incomplete on the class list, ask your Course Rep to update it.',
+      error: 'Enter your complete MCT Registration Number (e.g., 2025030227489). If yours is incomplete on the class list, ask your Course Rep to update it.',
       nextState: state,
     };
   }
@@ -485,7 +357,7 @@ export async function registerStudentAccount(
   if (!wl) {
     return {
       ok: false,
-      error: 'Registration Number not found in the ESUT MCT Master Whitelist. Contact your Course Rep to add you.',
+      error: 'Registration Number not found in the MCT Master Whitelist. Contact your Course Rep to add you.',
       nextState: state,
     };
   }

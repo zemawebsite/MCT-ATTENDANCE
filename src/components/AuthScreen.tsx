@@ -39,7 +39,7 @@ const PORTAL_META = {
   student: {
     code: 'MCT AS',
     title: 'MCT AS — Student Portal',
-    subtitle: 'ESUT Mechatronics Engineering • Offline-First & Anti-Proxy PWA',
+    subtitle: 'Mechatronics Engineering (MCT) • Attendance Portal',
     accentBg: 'bg-emerald-600 hover:bg-emerald-500',
     iconBox: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 shadow-emerald-950/50',
     badgeText: 'text-emerald-300',
@@ -49,7 +49,7 @@ const PORTAL_META = {
   cr: {
     code: 'MCT CR',
     title: 'MCT CR — Course Rep Console',
-    subtitle: 'Course Representative Portal • ESUT Mechatronics Engineering',
+    subtitle: 'Course Representative Portal • Mechatronics Engineering (MCT)',
     accentBg: 'bg-sky-600 hover:bg-sky-500',
     iconBox: 'bg-sky-500/15 border-sky-500/30 text-sky-400 shadow-sky-950/50',
     badgeText: 'text-sky-300',
@@ -59,7 +59,7 @@ const PORTAL_META = {
   super_admin: {
     code: 'MCT AD',
     title: 'MCT AD — Super Admin',
-    subtitle: 'System Governance & Override Console • ESUT Mechatronics Engineering',
+    subtitle: 'System Governance Console • Mechatronics Engineering (MCT)',
     accentBg: 'bg-amber-600 hover:bg-amber-500',
     iconBox: 'bg-amber-500/15 border-amber-500/30 text-amber-400 shadow-amber-950/50',
     badgeText: 'text-amber-300',
@@ -281,7 +281,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       portal === 'super_admin'
                         ? SUPER_ADMIN_EMAIL
                         : portal === 'cr'
-                        ? 'cr.mct@esut.edu.ng'
+                        ? 'cr@mct.edu'
                         : 'you@gmail.com'
                     }
                     className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none ${meta.focusBorder}`}
@@ -299,18 +299,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className={`w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none ${meta.focusBorder}`}
+                    className={`w-full pl-10 pr-12 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none ${meta.focusBorder}`}
                   />
                   <button
                     type="button"
+                    tabIndex={-1}
                     onClick={() => setShowLoginPassword((prev) => !prev)}
                     aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 p-1.5 rounded-lg bg-slate-900 text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer select-none"
                   >
                     {showLoginPassword ? (
-                      <EyeOff className="w-4 h-4" />
+                      <EyeOff className="w-4 h-4 stroke-[2.2]" />
                     ) : (
-                      <Eye className="w-4 h-4" />
+                      <Eye className="w-4 h-4 stroke-[2.2]" />
                     )}
                   </button>
                 </div>
@@ -345,7 +346,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <form onSubmit={handleSignup} className="space-y-3.5">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-slate-300">
-                  ESUT Registration Number <span className="text-rose-400">*</span>
+                  MCT Registration Number <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
@@ -420,18 +421,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={signupPassword}
                     onChange={(e) => setSignupPassword(e.target.value)}
                     placeholder="Min. 6 characters"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+                    className="w-full pl-10 pr-12 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
                   />
                   <button
                     type="button"
+                    tabIndex={-1}
                     onClick={() => setShowSignupPassword((prev) => !prev)}
                     aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 p-1.5 rounded-lg bg-slate-900 text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer select-none"
                   >
                     {showSignupPassword ? (
-                      <EyeOff className="w-4 h-4" />
+                      <EyeOff className="w-4 h-4 stroke-[2.2]" />
                     ) : (
-                      <Eye className="w-4 h-4" />
+                      <Eye className="w-4 h-4 stroke-[2.2]" />
                     )}
                   </button>
                 </div>

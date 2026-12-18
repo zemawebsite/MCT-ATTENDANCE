@@ -1,13 +1,12 @@
 /**
- * Geofencing & GPS utilities for ESUT Mechatronics Engineering (MCT)
- * Default reference: ESUT Agbani Campus (Enugu State, Nigeria)
+ * Geofencing & GPS utilities for Mechatronics Engineering (MCT)
  */
 
 export const ESUT_DEFAULT_COORDS = {
   lat: 6.3106,
   lng: 7.5378,
   radius_m: 75,
-  venue: 'ESUT MCT Lecture Hall, Agbani',
+  venue: 'MCT Lecture Hall',
 };
 
 export interface GeoFix {

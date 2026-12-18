@@ -1,8 +1,8 @@
 {
   "id": "/MCT-ATTENDANCE/app-mct-as",
-  "name": "MCT AS — ESUT Student Attendance",
+  "name": "MCT AS — Student Attendance",
   "short_name": "MCT AS",
-  "description": "ESUT Mechatronics Engineering (MCT) Student Attendance Portal.",
+  "description": "Mechatronics Engineering (MCT) Student Attendance Portal.",
   "theme_color": "#064e3b",
   "background_color": "#020617",
   "display": "standalone",
