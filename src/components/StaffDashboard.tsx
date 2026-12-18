@@ -1371,7 +1371,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           </div>
                           {stu.device_fingerprint && (
                             <div className="text-slate-400 font-mono text-[10px] truncate">
-                              Device ID: DEV-{stu.device_fingerprint.slice(0, 8).toUpperCase()} ({stu.device_fingerprint.slice(0, 16)})
+                              Device ID: DEV-{stu.device_fingerprint.slice(0, 8).toUpperCase()}
+                              {stu.bound_ip ? ` • IP: ${stu.bound_ip}` : ''}
                             </div>
                           )}
                           {lock.locked && (

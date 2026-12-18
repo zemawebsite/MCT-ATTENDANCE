@@ -25,6 +25,7 @@ export interface UserProfile {
   email_verified: boolean;
   device_fingerprint: string | null;
   device_label?: string | null;
+  bound_ip?: string | null;
   locked_until: string | null;
   lock_reason?: string | null;
   created_at: string;

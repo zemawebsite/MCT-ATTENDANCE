@@ -22,6 +22,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import {
+  checkRegNumberRequest,
   loginRequest,
   resendOtpRequest,
   signupRequest,
@@ -90,8 +91,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
   const [password, setPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
-  // Step-by-step Signup fields
-  const [signupStep, setSignupStep] = useState<1 | 2 | 3 | 4>(1);
+  // Step-by-step Signup fields (Step 1: Reg No -> Step 2: Email -> Step 3: Phone & Password)
+  const [signupStep, setSignupStep] = useState<1 | 2 | 3>(1);
   const [stepDir, setStepDir] = useState<'forward' | 'back'>('forward');
   const [fullName, setFullName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
@@ -147,16 +148,31 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
     }
   };
 
-  const handleNextSignupStep = (e: React.FormEvent) => {
+  const handleNextSignupStep = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     if (signupStep === 1) {
-      if (fullName.trim().length < 2) {
-        setError('Please enter your full name.');
+      const cleaned = regNo.replace(/[\s/\\-]+/g, '');
+      if (cleaned.length < 10) {
+        setError('Please enter your complete MCT Registration Number (e.g. 2025030221234).');
         return;
       }
-      setStepDir('forward');
-      setSignupStep(2);
+      setBusy(true);
+      try {
+        const check = await checkRegNumberRequest(regNo);
+        if (!check.ok || !check.full_name) {
+          setError(check.error || 'Registration Number not found in the MCT database.');
+          return;
+        }
+        setRegNo(check.reg_no || regNo);
+        setFullName(check.full_name);
+        setStepDir('forward');
+        setSignupStep(2);
+      } catch {
+        setError('Network error while checking Registration Number.');
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     if (signupStep === 2) {
@@ -168,17 +184,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
       setSignupStep(3);
       return;
     }
-    if (signupStep === 3) {
-      const cleaned = regNo.replace(/[\s/\\-]+/g, '');
-      if (cleaned.length < 10) {
-        setError('Please enter your complete MCT Registration Number (e.g. 2025030221234).');
-        return;
-      }
-      setStepDir('forward');
-      setSignupStep(4);
-      return;
-    }
-    void handleSignup(e);
+    await handleSignup(e);
   };
 
   const handlePrevSignupStep = () => {
@@ -186,7 +192,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
     setStepDir('back');
     if (signupStep === 2) setSignupStep(1);
     else if (signupStep === 3) setSignupStep(2);
-    else if (signupStep === 4) setSignupStep(3);
   };
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -439,18 +444,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
             <form onSubmit={handleNextSignupStep} className="space-y-5 overflow-hidden">
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-emerald-400">Step {signupStep} of 4</span>
+                  <span className="font-semibold text-emerald-400">Step {signupStep} of 3</span>
                   <span className="text-slate-400">
-                    {signupStep === 1 && 'Your Full Name'}
-                    {signupStep === 2 && 'Email Address'}
-                    {signupStep === 3 && 'Registration Number'}
-                    {signupStep === 4 && 'Phone & Password'}
+                    {signupStep === 1 && 'Verify Registration Number'}
+                    {signupStep === 2 && 'Confirm Name & Email'}
+                    {signupStep === 3 && 'Phone & Password'}
                   </span>
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-slate-950 overflow-hidden border border-slate-800">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300 ease-out"
-                    style={{ width: `${(signupStep / 4) * 100}%` }}
+                    style={{ width: `${(signupStep / 3) * 100}%` }}
                   />
                 </div>
               </div>
@@ -462,57 +466,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                 {signupStep === 1 && (
                   <div className="space-y-2.5">
                     <div>
-                      <h2 className="text-base font-bold text-white">What is your full name?</h2>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        Enter your full name to personalize your MCT AS portal.
-                      </p>
-                    </div>
-                    <div className="relative">
-                      <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        required
-                        autoFocus
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Surname Firstname Middlename"
-                        className="w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {signupStep === 2 && (
-                  <div className="space-y-2.5">
-                    <div>
-                      <h2 className="text-base font-bold text-white">Enter your email address</h2>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        Use any active personal email where you can receive your 5-minute OTP code.
-                      </p>
-                    </div>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="email"
-                        required
-                        autoFocus
-                        value={signupEmail}
-                        onChange={(e) => setSignupEmail(e.target.value)}
-                        placeholder="student@gmail.com"
-                        className="w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {signupStep === 3 && (
-                  <div className="space-y-2.5">
-                    <div>
                       <h2 className="text-base font-bold text-white">
                         Enter your MCT Registration Number
                       </h2>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        Your Registration Number is used to verify your student record.
+                        We verify your Reg Number directly against the MCT database and pull your
+                        official student record automatically.
                       </p>
                     </div>
                     <div className="relative">
@@ -530,12 +489,44 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                   </div>
                 )}
 
-                {signupStep === 4 && (
+                {signupStep === 2 && (
+                  <div className="space-y-3.5">
+                    <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-2.5">
+                      <User className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                      <div className="text-xs">
+                        <div className="text-emerald-300 font-semibold">Student Record Verified</div>
+                        <div className="text-white font-bold text-sm mt-0.5">{fullName}</div>
+                        <div className="font-mono text-[11px] text-slate-300">{regNo}</div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <h2 className="text-base font-bold text-white">Enter your email address</h2>
+                      <p className="text-xs text-slate-400">
+                        Use any active personal email to receive your 5-minute verification code.
+                      </p>
+                      <div className="relative">
+                        <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="email"
+                          required
+                          autoFocus
+                          value={signupEmail}
+                          onChange={(e) => setSignupEmail(e.target.value)}
+                          placeholder="student@gmail.com"
+                          className="w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {signupStep === 3 && (
                   <div className="space-y-3.5">
                     <div>
                       <h2 className="text-base font-bold text-white">Secure your account</h2>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        Add your phone number and create a password to continue.
+                        Add your phone number and create a password for <strong>{fullName}</strong>.
                       </p>
                     </div>
 
@@ -607,7 +598,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                   disabled={busy}
                   className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-sm transition flex items-center justify-center gap-2"
                 >
-                  {signupStep < 4 ? (
+                  {signupStep === 1 ? (
+                    <>
+                      {busy ? 'Checking Database...' : 'Verify Reg Number'}
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  ) : signupStep === 2 ? (
                     <>
                       Continue
                       <ArrowRight className="w-4 h-4" />
@@ -615,7 +611,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                   ) : (
                     <>
                       <UserPlus className="w-4 h-4" />
-                      {busy ? 'Verifying Reg Number...' : 'Continue to Device Policy'}
+                      {busy ? 'Creating Account...' : 'Continue to Device Policy'}
                     </>
                   )}
                 </button>

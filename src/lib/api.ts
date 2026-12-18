@@ -93,6 +93,15 @@ async function apiFetch<T>(
   return data;
 }
 
+export async function checkRegNumberRequest(
+  regNo: string
+): Promise<{ ok: boolean; reg_no?: string; full_name?: string; error?: string }> {
+  return apiFetch('/api/auth/check-reg', {
+    method: 'POST',
+    body: JSON.stringify({ regNo }),
+  });
+}
+
 export async function loginRequest(
   portal: PortalKind,
   email: string,
