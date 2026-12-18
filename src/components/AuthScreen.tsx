@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   ClipboardList,
   Cpu,
   Eye,
   EyeOff,
+  Hash,
   KeyRound,
   Lock,
   Mail,
@@ -88,6 +91,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
   // Signup fields (Student portal only)
+  const [signupStep, setSignupStep] = useState<1 | 2 | 3 | 4>(1);
+  const [stepDir, setStepDir] = useState<'forward' | 'back'>('forward');
   const [regNo, setRegNo] = useState('');
   const [fullName, setFullName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
@@ -124,6 +129,48 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleNextSignupStep = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (signupStep === 1) {
+      if (fullName.trim().split(/\s+/).length < 2) {
+        setError('Please enter your full official name (at least Surname and First Name).');
+        return;
+      }
+      setStepDir('forward');
+      setSignupStep(2);
+      return;
+    }
+    if (signupStep === 2) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupEmail.trim())) {
+        setError('Please enter a valid personal email address.');
+        return;
+      }
+      setStepDir('forward');
+      setSignupStep(3);
+      return;
+    }
+    if (signupStep === 3) {
+      const cleaned = regNo.replace(/[\s/\\-]+/g, '');
+      if (cleaned.length < 10) {
+        setError('Please enter your complete MCT Registration Number (e.g. 2025030221234).');
+        return;
+      }
+      setStepDir('forward');
+      setSignupStep(4);
+      return;
+    }
+    void handleSignup(e);
+  };
+
+  const handlePrevSignupStep = () => {
+    setError(null);
+    setStepDir('back');
+    if (signupStep === 2) setSignupStep(1);
+    else if (signupStep === 3) setSignupStep(2);
+    else if (signupStep === 4) setSignupStep(3);
   };
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -270,6 +317,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 type="button"
                 onClick={() => {
                   setMode('signup');
+                  setSignupStep(1);
+                  setStepDir('forward');
                   setError(null);
                   setInfo(null);
                 }}
@@ -367,115 +416,200 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           )}
 
           {isStudentPortal && mode === 'signup' && (
-            <form onSubmit={handleSignup} className="space-y-3.5">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">
-                  MCT Registration Number <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={regNo}
-                  onChange={(e) => setRegNo(e.target.value)}
-                  placeholder="e.g. 2025030221234"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">
-                  Official Full Name <span className="text-rose-400">*</span>
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Surname Firstname Middlename"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+            <form onSubmit={handleNextSignupStep} className="space-y-5 overflow-hidden">
+              {/* Step Progress Header */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-emerald-400">
+                    Step {signupStep} of 4
+                  </span>
+                  <span className="text-slate-400">
+                    {signupStep === 1 && 'Your Full Name'}
+                    {signupStep === 2 && 'Email Address'}
+                    {signupStep === 3 && 'Registration Number'}
+                    {signupStep === 4 && 'Phone & Password'}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-slate-950 overflow-hidden border border-slate-800">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300 ease-out"
+                    style={{ width: `${(signupStep / 4) * 100}%` }}
                   />
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">
-                  Your Personal Email (for OTP Verification) <span className="text-rose-400">*</span>
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    required
-                    value={signupEmail}
-                    onChange={(e) => setSignupEmail(e.target.value)}
-                    placeholder="student@gmail.com"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
+              {/* Animated Step Body */}
+              <div
+                key={signupStep}
+                className={stepDir === 'forward' ? 'animate-step-forward' : 'animate-step-back'}
+              >
+                {signupStep === 1 && (
+                  <div className="space-y-2.5">
+                    <div>
+                      <h2 className="text-base font-bold text-white">What is your full name?</h2>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Enter your official name as it appears on the MCT class list.
+                      </p>
+                    </div>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        required
+                        autoFocus
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Surname Firstname Middlename"
+                        className="w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {signupStep === 2 && (
+                  <div className="space-y-2.5">
+                    <div>
+                      <h2 className="text-base font-bold text-white">Enter your email address</h2>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Use any active personal email where you can receive your verification code.
+                      </p>
+                    </div>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="email"
+                        required
+                        autoFocus
+                        value={signupEmail}
+                        onChange={(e) => setSignupEmail(e.target.value)}
+                        placeholder="student@gmail.com"
+                        className="w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {signupStep === 3 && (
+                  <div className="space-y-2.5">
+                    <div>
+                      <h2 className="text-base font-bold text-white">
+                        Enter your MCT Registration Number
+                      </h2>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        We will verify your registration number against the MCT class roster.
+                      </p>
+                    </div>
+                    <div className="relative">
+                      <Hash className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        required
+                        autoFocus
+                        value={regNo}
+                        onChange={(e) => setRegNo(e.target.value)}
+                        placeholder="e.g. 2025030221234"
+                        className="w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {signupStep === 4 && (
+                  <div className="space-y-3.5">
+                    <div>
+                      <h2 className="text-base font-bold text-white">Secure your account</h2>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Add your phone number and create a password to finish sign-up.
+                      </p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-slate-300">
+                        WhatsApp / Phone Number
+                      </label>
+                      <div className="relative">
+                        <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="tel"
+                          autoFocus
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="080..."
+                          className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-slate-300">
+                        Create Password <span className="text-rose-400">*</span>
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type={showSignupPassword ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          value={signupPassword}
+                          onChange={(e) => setSignupPassword(e.target.value)}
+                          placeholder="Min. 6 characters"
+                          className="w-full pl-10 pr-12 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+                        />
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onClick={() => setShowSignupPassword((prev) => !prev)}
+                          aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 p-1.5 rounded-lg bg-slate-900 text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer select-none"
+                        >
+                          {showSignupPassword ? (
+                            <EyeOff className="w-4 h-4 stroke-[2.2]" />
+                          ) : (
+                            <Eye className="w-4 h-4 stroke-[2.2]" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">
-                  WhatsApp / Phone Number
-                </label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="080..."
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">
-                  Create Password <span className="text-rose-400">*</span>
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showSignupPassword ? 'text' : 'password'}
-                    required
-                    minLength={6}
-                    value={signupPassword}
-                    onChange={(e) => setSignupPassword(e.target.value)}
-                    placeholder="Min. 6 characters"
-                    className="w-full pl-10 pr-12 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
-                  />
+              {/* Navigation Controls */}
+              <div className="flex items-center gap-2.5 pt-1">
+                {signupStep > 1 && (
                   <button
                     type="button"
-                    tabIndex={-1}
-                    onClick={() => setShowSignupPassword((prev) => !prev)}
-                    aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 p-1.5 rounded-lg bg-slate-900 text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer select-none"
+                    onClick={handlePrevSignupStep}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 text-sm font-medium transition"
                   >
-                    {showSignupPassword ? (
-                      <EyeOff className="w-4 h-4 stroke-[2.2]" />
-                    ) : (
-                      <Eye className="w-4 h-4 stroke-[2.2]" />
-                    )}
+                    <ArrowLeft className="w-4 h-4" />
+                    Back
                   </button>
-                </div>
-              </div>
+                )}
 
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-sm transition flex items-center justify-center gap-2"
-              >
-                <UserPlus className="w-4 h-4" />
-                {busy ? 'Checking MCT Whitelist...' : 'Verify Whitelist & Bind Device'}
-              </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-sm transition flex items-center justify-center gap-2"
+                >
+                  {signupStep < 4 ? (
+                    <>
+                      Continue
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus className="w-4 h-4" />
+                      {busy ? 'Checking MCT Whitelist...' : 'Continue to Device Policy'}
+                    </>
+                  )}
+                </button>
+              </div>
             </form>
           )}
 
           {isStudentPortal && mode === 'policy' && (
-            <div className="space-y-4">
+            <div className="space-y-4 animate-step-forward">
               <div className="text-center space-y-1">
                 <ShieldCheck className="w-9 h-9 text-amber-400 mx-auto" />
                 <h2 className="text-base font-bold text-white">
@@ -549,7 +683,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           )}
 
           {isStudentPortal && mode === 'verify' && (
-            <form onSubmit={handleVerifyOtp} className="space-y-4">
+            <form onSubmit={handleVerifyOtp} className="space-y-4 animate-step-forward">
               <div className="text-center space-y-1">
                 <KeyRound className="w-8 h-8 text-emerald-400 mx-auto" />
                 <h2 className="text-base font-semibold text-white">Email & Device Verification</h2>
