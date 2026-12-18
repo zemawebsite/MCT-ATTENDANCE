@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
-import { InstallAppBanner } from './components/InstallAppBanner';
+import { MandatoryInstallGate } from './components/MandatoryInstallGate';
 import { StaffDashboard } from './components/StaffDashboard';
 import { StudentDashboard } from './components/StudentDashboard';
 import {
@@ -152,38 +152,38 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      {portal === 'student' && <InstallAppBanner portal={portal} />}
-
-      {!currentUser ? (
-        <AuthScreen
-          portal={portal}
-          onAuthenticated={(u) => {
-            setCurrentUser(u);
-            void refreshSession();
-          }}
-        />
-      ) : portal === 'student' ? (
-        <StudentDashboard
-          user={currentUser}
-          state={state}
-          isOnline={isOnline}
-          offlineQueue={offlineQueue}
-          onRefresh={refreshSession}
-          onQueueOffline={handleQueueOffline}
-          onSyncOffline={() => void syncOfflineCheckIns()}
-          onLogout={handleLogout}
-        />
-      ) : (
-        <StaffDashboard
-          portal={portal}
-          user={currentUser}
-          state={state}
-          onRefresh={refreshSession}
-          onLogout={handleLogout}
-        />
-      )}
-    </div>
+    <MandatoryInstallGate portal={portal}>
+      <div className="min-h-screen bg-slate-950 text-slate-100">
+        {!currentUser ? (
+          <AuthScreen
+            portal={portal}
+            onAuthenticated={(u) => {
+              setCurrentUser(u);
+              void refreshSession();
+            }}
+          />
+        ) : portal === 'student' ? (
+          <StudentDashboard
+            user={currentUser}
+            state={state}
+            isOnline={isOnline}
+            offlineQueue={offlineQueue}
+            onRefresh={refreshSession}
+            onQueueOffline={handleQueueOffline}
+            onSyncOffline={() => void syncOfflineCheckIns()}
+            onLogout={handleLogout}
+          />
+        ) : (
+          <StaffDashboard
+            portal={portal}
+            user={currentUser}
+            state={state}
+            onRefresh={refreshSession}
+            onLogout={handleLogout}
+          />
+        )}
+      </div>
+    </MandatoryInstallGate>
   );
 };
 
