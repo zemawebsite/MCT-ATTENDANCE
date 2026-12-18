@@ -141,7 +141,7 @@ export async function signupRequest(params: {
   matchedRegNo?: string;
   expiresAt?: string;
   otpExpiresInSeconds?: number;
-  otpPreview?: string;
+  otpPreview?: never;
   error?: string;
 }> {
   const fp = await getDeviceFingerprint();
@@ -160,7 +160,7 @@ export async function resendOtpRequest(userId: string): Promise<{
   ok: boolean;
   expiresAt?: string;
   otpExpiresInSeconds?: number;
-  otpPreview?: string;
+  otpPreview?: never;
   error?: string;
 }> {
   return apiFetch('/api/auth/resend-otp', {

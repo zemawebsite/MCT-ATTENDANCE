@@ -32,6 +32,7 @@ export default defineConfig({
         'icon-mct-ad-512.png',
       ],
       workbox: {
+        inlineWorkboxRuntime: true,
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,

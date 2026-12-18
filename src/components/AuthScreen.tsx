@@ -105,7 +105,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
   const [pendingUserId, setPendingUserId] = useState<string | null>(null);
   const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(300);
-  const [otpPreview, setOtpPreview] = useState<string | null>(null);
   const [otpInput, setOtpInput] = useState('');
   const [resending, setResending] = useState(false);
 
@@ -217,7 +216,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
       }
       setPendingUserId(res.pendingUserId);
       setOtpExpiresAt(res.expiresAt ? new Date(res.expiresAt).getTime() : Date.now() + 300000);
-      setOtpPreview(res.otpPreview || null);
       setPolicyAccepted(false);
       setMode('policy');
     } catch {
@@ -231,9 +229,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
     setError(null);
     setMode('verify');
     setInfo(
-      otpPreview
-        ? `Verification code for ${signupEmail}: ${otpPreview} (valid for 5 minutes)`
-        : `A 6-digit verification code has been sent to ${signupEmail} (valid for 5 minutes).`
+      `A 6-digit verification code has been sent to ${signupEmail} (valid for 5 minutes). Check your inbox or spam folder.`
     );
   };
 
@@ -248,12 +244,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
         return;
       }
       setOtpExpiresAt(res.expiresAt ? new Date(res.expiresAt).getTime() : Date.now() + 300000);
-      setOtpPreview(res.otpPreview || null);
       setOtpInput('');
       setInfo(
-        res.otpPreview
-          ? `New verification code for ${signupEmail}: ${res.otpPreview} (valid for 5 minutes)`
-          : `A new 6-digit verification code has been sent to ${signupEmail}.`
+        `A new 6-digit verification code has been sent to ${signupEmail} (valid for 5 minutes).`
       );
     } catch {
       setError('Network error while resending code.');
