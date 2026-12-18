@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-const base = env?.VITE_BASE_PATH || '/MCT-ATTENDANCE/';
+const base = env?.VITE_BASE_PATH || '/';
 
 export default defineConfig({
   base,

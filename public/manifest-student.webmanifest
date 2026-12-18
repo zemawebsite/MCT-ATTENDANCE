@@ -1,5 +1,5 @@
 {
-  "id": "/MCT-ATTENDANCE/app-mct-as",
+  "id": "/app-mct-as",
   "name": "MCT AS — Student Attendance",
   "short_name": "MCT AS",
   "description": "Mechatronics Engineering (MCT) Student Attendance Portal.",
@@ -7,17 +7,17 @@
   "background_color": "#020617",
   "display": "standalone",
   "orientation": "portrait",
-  "scope": "/MCT-ATTENDANCE/",
-  "start_url": "/MCT-ATTENDANCE/",
+  "scope": "/",
+  "start_url": "/",
   "icons": [
     {
-      "src": "/MCT-ATTENDANCE/icon-student-192.png",
+      "src": "/icon-student-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/MCT-ATTENDANCE/icon-student-512.png",
+      "src": "/icon-student-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
