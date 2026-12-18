@@ -115,7 +115,12 @@ export interface SecurityEvent {
   owner_user_id?: string | null;
   owner_name?: string;
   attempted_email: string;
-  event_type: 'second_account_attempt' | 'device_mismatch' | 'device_unbound' | 'lockout_cleared';
+  event_type:
+    | 'device_authenticated'
+    | 'second_account_attempt'
+    | 'device_mismatch'
+    | 'device_unbound'
+    | 'lockout_cleared';
   lockout_until?: string | null;
   details: string;
   created_at: string;

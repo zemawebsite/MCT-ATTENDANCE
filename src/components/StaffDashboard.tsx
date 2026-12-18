@@ -135,12 +135,21 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     const prev = prevCountsRef.current;
     if (state.securityEvents.length > prev.security) {
       const latest = state.securityEvents[0];
-      sendLiveNotification(
-        `${appShortName} Security Alert`,
-        latest?.details || 'Anti-proxy security event recorded.',
-        'alert'
-      );
-      setToast(`Security Alert: ${latest?.details || 'Anti-proxy violation detected'}`);
+      if (latest?.event_type === 'device_authenticated') {
+        sendLiveNotification(
+          `${appShortName} — Device Authenticated`,
+          latest.details,
+          'notify'
+        );
+        setToast(`Device Verified: ${latest.owner_name || 'Student'}`);
+      } else {
+        sendLiveNotification(
+          `${appShortName} Security Alert`,
+          latest?.details || 'Anti-proxy security event recorded.',
+          'alert'
+        );
+        setToast(`Security Alert: ${latest?.details || 'Anti-proxy violation detected'}`);
+      }
       setTimeout(() => setToast(null), 5000);
     } else if (state.users.length > prev.users) {
       const newest = state.users[0];
@@ -1415,7 +1424,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-emerald-400" />
-                Registered Student Devices & Emergency Reset
+                Authenticated Student Devices & Emergency Reset
               </h2>
               <div className="space-y-2.5">
                 {state.users
@@ -1425,13 +1434,21 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     return (
                       <div
                         key={stu.id}
-                        className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                        className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-start justify-between gap-2 text-xs"
                       >
-                        <div>
-                          <div className="font-semibold text-white">{stu.full_name}</div>
-                          <div className="text-slate-400 font-mono text-[11px]">
-                            {stu.reg_no} • {stu.device_label || 'Not bound yet'}
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="font-semibold text-white truncate">{stu.full_name}</div>
+                          <div className="text-slate-300 font-mono text-[11px] truncate">
+                            {stu.reg_no} • {stu.email}
                           </div>
+                          <div className="text-emerald-400 text-[11px]">
+                            Device: <strong>{stu.device_label || 'Not bound yet'}</strong>
+                          </div>
+                          {stu.device_fingerprint && (
+                            <div className="text-slate-400 font-mono text-[10px] truncate">
+                              Device ID: DEV-{stu.device_fingerprint.slice(0, 8).toUpperCase()} ({stu.device_fingerprint.slice(0, 16)})
+                            </div>
+                          )}
                           {lock.locked && (
                             <div className="text-rose-400 text-[11px] font-medium mt-0.5">
                               Locked ({lock.remainingText} left)
@@ -1450,10 +1467,33 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   })}
                 {state.users.filter((u) => u.role === 'student').length === 0 && (
                   <p className="text-xs text-slate-500 py-6 text-center">
-                    No student accounts registered yet.
+                    No student devices authenticated yet.
                   </p>
                 )}
               </div>
+
+              {/* Recent Device Authentication Feed (visible to both MCT CR and MCT AD) */}
+              {state.securityEvents.some((e) => e.event_type === 'device_authenticated') && (
+                <div className="pt-3 border-t border-slate-800 space-y-2">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Recent Device Authentications
+                  </h3>
+                  {state.securityEvents
+                    .filter((e) => e.event_type === 'device_authenticated')
+                    .slice(0, 8)
+                    .map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-[11px] text-slate-300 flex items-start justify-between gap-2"
+                      >
+                        <span>{ev.details}</span>
+                        <span className="text-[10px] text-slate-500 shrink-0">
+                          {new Date(ev.created_at).toLocaleTimeString()}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              )}
             </div>
           </div>
         )}

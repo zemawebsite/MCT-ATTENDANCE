@@ -78,7 +78,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const BrandIcon = meta.Icon;
   const isStudentPortal = portal === 'student';
 
-  const [mode, setMode] = useState<'login' | 'signup' | 'verify'>('login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'policy' | 'verify'>('login');
+  const [policyAccepted, setPolicyAccepted] = useState(false);
   const [fp, setFp] = useState<DeviceFingerprintResult | null>(null);
 
   // Login fields
@@ -149,18 +150,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       }
       setPendingUserId(res.pendingUserId);
       setExpectedOtp(res.otpCode);
-      setMode('verify');
-      setInfo(
-        isSupabaseConfigured
-          ? `A 6-digit verification code has been sent to ${signupEmail}.`
-          : `Verification code for ${signupEmail}: ${res.otpCode}`
-      );
+      setPolicyAccepted(false);
+      setMode('policy');
     } finally {
       setBusy(false);
     }
   };
 
-  const handleVerifyOtp = (e: React.FormEvent) => {
+  const handleAcceptPolicy = () => {
+    setError(null);
+    setMode('verify');
+    setInfo(
+      isSupabaseConfigured
+        ? `A 6-digit verification code has been sent to ${signupEmail}.`
+        : `Verification code for ${signupEmail}: ${expectedOtp}`
+    );
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     if (otpInput.trim() !== expectedOtp) {
@@ -168,11 +175,36 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       return;
     }
     if (!pendingUserId) return;
+    const device = fp || (await getDeviceFingerprint());
+    const targetUser = state.users.find((u) => u.id === pendingUserId);
+    const authEvent = targetUser
+      ? [
+          {
+            id: `sec-auth-${Date.now()}`,
+            fingerprint: `${device.shortId} (${device.hash.slice(0, 16)})`,
+            owner_user_id: targetUser.id,
+            owner_name: targetUser.full_name,
+            attempted_email: targetUser.email,
+            event_type: 'device_authenticated' as const,
+            details: `${targetUser.full_name} (${targetUser.reg_no || 'N/A'} • ${targetUser.email}) authenticated device "${device.label}" [ID: ${device.shortId}]`,
+            created_at: new Date().toISOString(),
+          },
+        ]
+      : [];
+
     const nextState: AppState = {
       ...state,
       users: state.users.map((u) =>
-        u.id === pendingUserId ? { ...u, email_verified: true } : u
+        u.id === pendingUserId
+          ? {
+              ...u,
+              email_verified: true,
+              device_fingerprint: device.hash,
+              device_label: device.label,
+            }
+          : u
       ),
+      securityEvents: [...authEvent, ...state.securityEvents],
     };
     saveLocalState(nextState);
     setSavedSessionUserId(pendingUserId, 'student');
@@ -217,7 +249,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
         {/* Main Auth Card */}
         <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 shadow-2xl space-y-5">
-          {isStudentPortal && mode !== 'verify' && (
+          {isStudentPortal && mode !== 'verify' && mode !== 'policy' && (
             <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800">
               <button
                 type="button"
@@ -331,14 +363,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   ? 'Sign In to MCT CR'
                   : 'Sign In to MCT AD'}
               </button>
-
-              {isStudentPortal && (
-                <p className="text-[11px] text-slate-400 text-center leading-relaxed">
-                  <strong className="text-amber-400">Anti-Proxy Policy:</strong> 1 phone = 1
-                  student account. Attempting to sign into a second account on this device triggers
-                  a <strong>{state.settings.lockout_hours}-hour lockout</strong>.
-                </p>
-              )}
             </form>
           )}
 
@@ -448,6 +472,80 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 {busy ? 'Checking MCT Whitelist...' : 'Verify Whitelist & Bind Device'}
               </button>
             </form>
+          )}
+
+          {isStudentPortal && mode === 'policy' && (
+            <div className="space-y-4">
+              <div className="text-center space-y-1">
+                <ShieldCheck className="w-9 h-9 text-amber-400 mx-auto" />
+                <h2 className="text-base font-bold text-white">
+                  MCT AS Student Portal Instructions & Device Policy
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Read carefully before authenticating your account and binding this device.
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3 text-xs text-slate-300 leading-relaxed">
+                <div className="flex items-start gap-2.5">
+                  <span className="font-mono font-bold text-amber-400">1.</span>
+                  <p>
+                    <strong className="text-white">Strict 1-Device-to-1-Account Binding:</strong>{' '}
+                    Once verified, your MCT AS account is permanently bound to this physical phone (
+                    <span className="text-emerald-400 font-medium">{fp?.label || 'This Device'}</span>
+                    , ID <span className="font-mono text-emerald-300">{fp?.shortId || '...'}</span>
+                    ). Your device details will be registered with MCT CR and MCT AD.
+                  </p>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="font-mono font-bold text-amber-400">2.</span>
+                  <p>
+                    <strong className="text-rose-300">Zero Proxy Attendance ({state.settings.lockout_hours}-Hour Lockout):</strong>{' '}
+                    Do not sign into another student's account on your phone — even in
+                    Incognito/Private mode. Any second-account attempt immediately rejects login,
+                    logs out all sessions on this device, and locks the bound account for{' '}
+                    <strong>{state.settings.lockout_hours} hours</strong>.
+                  </p>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="font-mono font-bold text-amber-400">3.</span>
+                  <p>
+                    <strong className="text-white">Geofenced & Active Class Window:</strong>{' '}
+                    Attendance check-in (online or offline cached) is only valid while your Course
+                    Rep has turned the class window ON and you are inside the lecture hall.
+                  </p>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="font-mono font-bold text-amber-400">4.</span>
+                  <p>
+                    <strong className="text-white">Lost or Damaged Phone:</strong> Contact your
+                    Course Rep (MCT CR) or Admin (MCT AD) for an Emergency Device Reset.
+                  </p>
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={policyAccepted}
+                  onChange={(e) => setPolicyAccepted(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-700 bg-slate-900 text-emerald-500"
+                />
+                <span>
+                  I have read and agree to the MCT AS Student Portal Instructions and Anti-Proxy
+                  Device Policy, and consent to registering this device with MCT CR & MCT AD.
+                </span>
+              </label>
+
+              <button
+                type="button"
+                disabled={!policyAccepted}
+                onClick={handleAcceptPolicy}
+                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm transition"
+              >
+                Agree & Proceed to Device Verification
+              </button>
+            </div>
           )}
 
           {isStudentPortal && mode === 'verify' && (
