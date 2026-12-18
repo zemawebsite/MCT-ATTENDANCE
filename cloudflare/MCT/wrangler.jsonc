@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mct",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-18",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "MCT",
+      "database_id": "0f9fe271-0d16-45e9-9f51-6c986151f8ea"
+    }
+  ]
+}

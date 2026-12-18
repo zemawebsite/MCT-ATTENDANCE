@@ -1,4 +1,5 @@
 import { ESUT_MCT_WHITELIST } from '../data/whitelistSeed';
+import { pushCloudState } from './cloudSync';
 import {
   generateSessionPin,
   generateSessionToken,
@@ -192,11 +193,14 @@ export function loadLocalState(): AppState {
   }
 }
 
-export function saveLocalState(state: AppState): void {
+export function saveLocalState(state: AppState, syncToCloud = true): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors
+  }
+  if (syncToCloud && (typeof navigator === 'undefined' || navigator.onLine)) {
+    void pushCloudState(state);
   }
 }
 

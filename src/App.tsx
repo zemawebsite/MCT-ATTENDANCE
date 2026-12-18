@@ -3,6 +3,7 @@ import { AuthScreen } from './components/AuthScreen';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { StaffDashboard } from './components/StaffDashboard';
 import { StudentDashboard } from './components/StudentDashboard';
+import { fetchCloudState } from './lib/cloudSync';
 import {
   getSavedSessionUserId,
   loadLocalState,
@@ -38,7 +39,27 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
   const currentUser: UserProfile | null =
     rawUser && rawUser.role === portal ? rawUser : null;
 
-  // Keep MCT AS, MCT CR, and MCT AD in real-time sync across tabs in Local Mode
+  // Pull live state from Cloudflare D1 (Database: MCT) on mount and every 15s while online
+  useEffect(() => {
+    let active = true;
+    const pull = async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      const remote = await fetchCloudState();
+      if (!active || !remote || !remote.whitelist || remote.whitelist.length === 0) return;
+      saveLocalState(remote, false);
+      setState(remote);
+    };
+    void pull();
+    const timer = window.setInterval(() => {
+      void pull();
+    }, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  // Keep MCT AS, MCT CR, and MCT AD in real-time sync across tabs
   useEffect(() => {
     const onStorage = () => {
       setState(loadLocalState());

@@ -1364,11 +1364,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 </button>
 
                 <div className="pt-3 border-t border-slate-800 text-[11px] text-slate-400">
-                  Environment:{' '}
+                  Cloud Database:{' '}
                   <strong className="text-emerald-400">
-                    {isSupabaseConfigured
-                      ? 'Production (Live Cloud Sync Active)'
-                      : 'Production (Ready for External API Integration)'}
+                    Cloudflare D1 (MCT) Live
+                    {isSupabaseConfigured ? ' + Supabase (MCT) Connected' : ''}
                   </strong>
                 </div>
               </form>
