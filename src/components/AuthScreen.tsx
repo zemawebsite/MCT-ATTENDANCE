@@ -462,10 +462,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                       <h2 className="text-base font-bold text-white">
                         Enter your MCT Registration Number
                       </h2>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        We verify your Reg Number directly against the MCT database and pull your
-                        official student record automatically.
-                      </p>
                     </div>
                     <div className="relative">
                       <Hash className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
