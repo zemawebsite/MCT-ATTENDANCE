@@ -1183,7 +1183,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   required
                   value={newWlReg}
                   onChange={(e) => setNewWlReg(e.target.value)}
-                  placeholder="Reg No (e.g. 2025030229999)"
+                  placeholder="Reg No (e.g. 2025030221234)"
                   className="sm:w-48 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
                 />
                 <input

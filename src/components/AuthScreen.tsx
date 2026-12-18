@@ -353,7 +353,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   required
                   value={regNo}
                   onChange={(e) => setRegNo(e.target.value)}
-                  placeholder="e.g. 2025030227489"
+                  placeholder="e.g. 2025030221234"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
                 />
               </div>

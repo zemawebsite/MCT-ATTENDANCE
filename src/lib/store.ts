@@ -347,7 +347,7 @@ export async function registerStudentAccount(
   if (!normInput || normInput.length < 10) {
     return {
       ok: false,
-      error: 'Enter your complete MCT Registration Number (e.g., 2025030227489). If yours is incomplete on the class list, ask your Course Rep to update it.',
+      error: 'Enter your complete MCT Registration Number (e.g., 2025030221234). If yours is incomplete on the class list, ask your Course Rep to update it.',
       nextState: state,
     };
   }
