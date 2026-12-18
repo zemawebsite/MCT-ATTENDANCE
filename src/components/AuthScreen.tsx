@@ -23,8 +23,10 @@ import {
 } from 'lucide-react';
 import {
   checkRegNumberRequest,
+  forgotPasswordRequest,
   loginRequest,
   resendOtpRequest,
+  resetPasswordRequest,
   signupRequest,
   verifyOtpRequest,
   type PortalKind,
@@ -82,7 +84,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
   const BrandIcon = meta.Icon;
   const isStudentPortal = portal === 'student';
 
-  const [mode, setMode] = useState<'login' | 'signup' | 'policy' | 'verify'>('login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'policy' | 'verify' | 'forgot'>('login');
+  const [forgotStep, setForgotStep] = useState<1 | 2>(1);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPass, setForgotNewPass] = useState('');
+  const [showForgotPass, setShowForgotPass] = useState(false);
   const [policyAccepted, setPolicyAccepted] = useState(false);
   const [fp, setFp] = useState<DeviceFingerprintResult | null>(null);
 
@@ -255,6 +262,52 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
     }
   };
 
+  const handleForgotSendCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+    setBusy(true);
+    try {
+      const res = await forgotPasswordRequest(forgotEmail);
+      if (!res.ok) {
+        setError(res.error || 'Could not send reset code.');
+        return;
+      }
+      setForgotStep(2);
+      setInfo(
+        `A 6-digit password reset code has been sent to ${forgotEmail} (valid for 5 minutes).`
+      );
+    } catch {
+      setError('Network error while sending reset code.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleForgotConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await resetPasswordRequest(forgotEmail, forgotOtp.trim(), forgotNewPass);
+      if (!res.ok) {
+        setError(res.error || 'Password reset failed.');
+        return;
+      }
+      setMode('login');
+      setForgotStep(1);
+      setEmail(forgotEmail);
+      setPassword('');
+      setForgotOtp('');
+      setForgotNewPass('');
+      setInfo('Password updated! Your bound device remains linked — you can now sign in.');
+    } catch {
+      setError('Network error while updating password.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pendingUserId) return;
@@ -314,7 +367,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
 
         {/* Main Auth Card */}
         <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 shadow-2xl space-y-5">
-          {isStudentPortal && mode !== 'verify' && mode !== 'policy' && (
+          {isStudentPortal && mode !== 'verify' && mode !== 'policy' && mode !== 'forgot' && (
             <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800">
               <button
                 type="button"
@@ -430,7 +483,115 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                   ? 'Sign In to MCT CR'
                   : 'Sign In to MCT AD'}
               </button>
+
+              {isStudentPortal && (
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('forgot');
+                      setForgotStep(1);
+                      setForgotEmail(email);
+                      setError(null);
+                      setInfo(null);
+                    }}
+                    className="text-xs text-emerald-400 hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
             </form>
+          )}
+
+          {isStudentPortal && mode === 'forgot' && (
+            <div className="space-y-4 animate-step-forward">
+              <div className="text-center space-y-1">
+                <KeyRound className="w-8 h-8 text-sky-400 mx-auto" />
+                <h2 className="text-base font-bold text-white">Reset Password</h2>
+                <p className="text-xs text-slate-400">
+                  Resetting your password will <strong>not unlink</strong> your registered phone.
+                </p>
+              </div>
+
+              {forgotStep === 1 ? (
+                <form onSubmit={handleForgotSendCode} className="space-y-3.5">
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      required
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                      placeholder="Your registered email address"
+                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-sm transition"
+                  >
+                    {busy ? 'Sending Reset Code...' : 'Send 5-Minute Reset Code'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleForgotConfirm} className="space-y-3.5">
+                  <input
+                    type="text"
+                    maxLength={6}
+                    required
+                    value={forgotOtp}
+                    onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, ''))}
+                    placeholder="6-digit reset code"
+                    className="w-full text-center tracking-[0.4em] font-mono text-xl py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sky-400 focus:outline-none focus:border-sky-500"
+                  />
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type={showForgotPass ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      value={forgotNewPass}
+                      onChange={(e) => setForgotNewPass(e.target.value)}
+                      placeholder="New password (min. 6 chars)"
+                      className="w-full pl-10 pr-12 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => setShowForgotPass((p) => !p)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 p-1.5 rounded-lg bg-slate-900 text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                    >
+                      {showForgotPass ? (
+                        <EyeOff className="w-4 h-4 stroke-[2.2]" />
+                      ) : (
+                        <Eye className="w-4 h-4 stroke-[2.2]" />
+                      )}
+                    </button>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-sm transition"
+                  >
+                    {busy ? 'Updating Password...' : 'Save New Password'}
+                  </button>
+                </form>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError(null);
+                  setInfo(null);
+                }}
+                className="w-full text-xs text-slate-400 hover:text-slate-200"
+              >
+                Back to Sign In
+              </button>
+            </div>
           )}
 
           {isStudentPortal && mode === 'signup' && (

@@ -23,6 +23,7 @@ import {
 import { getDeviceFingerprint } from '../lib/fingerprint';
 import { captureCurrentPosition, evaluateGeofence } from '../lib/geo';
 import {
+  completeApprovedPasswordChange,
   submitAttendanceCheckIn,
   submitProfileRequest,
   type AppState,
@@ -86,6 +87,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [reqValue, setReqValue] = useState('');
   const [reqReason, setReqReason] = useState('');
   const [reqFeedback, setReqFeedback] = useState<string | null>(null);
+  const [approvedNewPassword, setApprovedNewPassword] = useState('');
+  const [pwdFeedback, setPwdFeedback] = useState<string | null>(null);
 
   const today = todayIso();
   const firstName = user.full_name.split(' ')[1] || user.full_name.split(' ')[0];
@@ -229,6 +232,26 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     } finally {
       setCheckInBusy(false);
     }
+  };
+
+  const hasApprovedPasswordChange = myRequests.some(
+    (r) =>
+      r.request_type === 'password_change' &&
+      r.status === 'approved' &&
+      r.review_note !== 'Password updated by student'
+  );
+
+  const handleSaveApprovedPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdFeedback(null);
+    const res = await completeApprovedPasswordChange(approvedNewPassword);
+    if (!res.ok) {
+      setPwdFeedback(res.error || 'Could not update password.');
+      return;
+    }
+    setApprovedNewPassword('');
+    await onRefresh();
+    setPwdFeedback('Password updated successfully! Your registered device remains linked.');
   };
 
   const handleSubmitChangeRequest = async (e: React.FormEvent) => {
@@ -600,6 +623,42 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Approved Password Change Banner */}
+            {hasApprovedPasswordChange && (
+              <form
+                onSubmit={handleSaveApprovedPassword}
+                className="rounded-2xl bg-emerald-950/40 border border-emerald-500/40 p-5 space-y-3"
+              >
+                <h3 className="text-sm font-bold text-emerald-300">
+                  Password Change Approved — Set Your New Password
+                </h3>
+                <p className="text-xs text-slate-300">
+                  Your Course Rep approved your request. Enter your new password below (your phone
+                  remains linked).
+                </p>
+                {pwdFeedback && (
+                  <div className="p-2.5 rounded-xl bg-slate-950 border border-emerald-500/30 text-xs text-emerald-200">
+                    {pwdFeedback}
+                  </div>
+                )}
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={approvedNewPassword}
+                  onChange={(e) => setApprovedNewPassword(e.target.value)}
+                  placeholder="Enter new password (min. 6 characters)"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                >
+                  Save New Password
+                </button>
+              </form>
+            )}
 
             {/* Credential Change Request Form */}
             <form

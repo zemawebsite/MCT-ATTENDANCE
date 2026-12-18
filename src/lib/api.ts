@@ -235,6 +235,36 @@ export async function submitProfileRequest(payload: {
   );
 }
 
+export async function forgotPasswordRequest(
+  email: string
+): Promise<{ ok: boolean; expiresAt?: string; error?: string }> {
+  return apiFetch('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function resetPasswordRequest(
+  email: string,
+  otpCode: string,
+  newPassword: string
+): Promise<{ ok: boolean; error?: string }> {
+  return apiFetch('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ email, otpCode, newPassword }),
+  });
+}
+
+export async function completeApprovedPasswordChange(
+  newPassword: string
+): Promise<{ ok: boolean; error?: string }> {
+  return apiFetch(
+    '/api/account/update-password',
+    { method: 'POST', body: JSON.stringify({ newPassword }) },
+    'student'
+  );
+}
+
 export async function staffActionRequest(
   portal: PortalKind,
   payload: Record<string, unknown>
