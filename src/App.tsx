@@ -39,6 +39,21 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
   const currentUser: UserProfile | null =
     rawUser && rawUser.role === portal ? rawUser : null;
 
+  // Auto-reload once when a newer Service Worker takes control so users never see stale cached UI
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    let refreshing = false;
+    const onControllerChange = () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    return () => {
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+    };
+  }, []);
+
   // Pull live state from Cloudflare D1 (Database: MCT) on mount and every 15s while online
   useEffect(() => {
     let active = true;
