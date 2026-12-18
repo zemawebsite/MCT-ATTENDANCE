@@ -27,7 +27,6 @@ export interface UserProfile {
   device_label?: string | null;
   locked_until: string | null;
   lock_reason?: string | null;
-  password_hash?: string; // Used only in Local Mode
   created_at: string;
 }
 

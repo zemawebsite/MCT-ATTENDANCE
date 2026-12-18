@@ -5,6 +5,7 @@ import {
   ArrowRight,
   CheckCircle2,
   ClipboardList,
+  Clock,
   Cpu,
   Eye,
   EyeOff,
@@ -13,28 +14,25 @@ import {
   Lock,
   Mail,
   Phone,
+  RefreshCw,
   Shield,
   ShieldCheck,
   Smartphone,
   User,
   UserPlus,
 } from 'lucide-react';
-import { getDeviceFingerprint, type DeviceFingerprintResult } from '../lib/fingerprint';
 import {
-  authenticateWithDeviceLock,
-  registerStudentAccount,
-  saveLocalState,
-  setSavedSessionUserId,
-  type AppState,
+  loginRequest,
+  resendOtpRequest,
+  signupRequest,
+  verifyOtpRequest,
   type PortalKind,
-} from '../lib/store';
-import { isSupabaseConfigured, SUPER_ADMIN_EMAIL } from '../lib/supabase';
+} from '../lib/api';
+import { getDeviceFingerprint, type DeviceFingerprintResult } from '../lib/fingerprint';
 import type { UserProfile } from '../types';
 
 interface AuthScreenProps {
   portal: PortalKind;
-  state: AppState;
-  onStateChange: (next: AppState) => void;
   onAuthenticated: (user: UserProfile) => void;
 }
 
@@ -71,12 +69,14 @@ const PORTAL_META = {
   },
 } as const;
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({
-  portal,
-  state,
-  onStateChange,
-  onAuthenticated,
-}) => {
+function formatCountdown(seconds: number): string {
+  const safe = Math.max(0, seconds);
+  const mins = String(Math.floor(safe / 60)).padStart(2, '0');
+  const secs = String(safe % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
+}
+
+export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated }) => {
   const meta = PORTAL_META[portal];
   const BrandIcon = meta.Icon;
   const isStudentPortal = portal === 'student';
@@ -90,20 +90,23 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [password, setPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
-  // Signup fields (Student portal only)
+  // Step-by-step Signup fields
   const [signupStep, setSignupStep] = useState<1 | 2 | 3 | 4>(1);
   const [stepDir, setStepDir] = useState<'forward' | 'back'>('forward');
-  const [regNo, setRegNo] = useState('');
   const [fullName, setFullName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
+  const [regNo, setRegNo] = useState('');
   const [phone, setPhone] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [showSignupPassword, setShowSignupPassword] = useState(false);
 
-  // OTP Verification state
+  // 5-Minute OTP Verification state
   const [pendingUserId, setPendingUserId] = useState<string | null>(null);
-  const [expectedOtp, setExpectedOtp] = useState<string>('');
+  const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number>(300);
+  const [otpPreview, setOtpPreview] = useState<string | null>(null);
   const [otpInput, setOtpInput] = useState('');
+  const [resending, setResending] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -113,19 +116,32 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     getDeviceFingerprint().then(setFp);
   }, []);
 
+  // Live 5-minute OTP countdown timer
+  useEffect(() => {
+    if (mode !== 'verify' || !otpExpiresAt) return;
+    const tick = () => {
+      const diff = Math.max(0, Math.ceil((otpExpiresAt - Date.now()) / 1000));
+      setSecondsLeft(diff);
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [mode, otpExpiresAt]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setInfo(null);
     setBusy(true);
     try {
-      const res = await authenticateWithDeviceLock(state, email, password, portal);
-      onStateChange(res.nextState);
+      const res = await loginRequest(portal, email, password);
       if (!res.ok || !res.user) {
         setError(res.error || 'Unable to sign in.');
         return;
       }
       onAuthenticated(res.user);
+    } catch {
+      setError('Network error. Please check your internet connection and retry.');
     } finally {
       setBusy(false);
     }
@@ -135,8 +151,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     e.preventDefault();
     setError(null);
     if (signupStep === 1) {
-      if (fullName.trim().split(/\s+/).length < 2) {
-        setError('Please enter your full official name (at least Surname and First Name).');
+      if (fullName.trim().length < 2) {
+        setError('Please enter your full name.');
         return;
       }
       setStepDir('forward');
@@ -183,22 +199,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
     setBusy(true);
     try {
-      const res = await registerStudentAccount(state, {
+      const res = await signupRequest({
         regNo,
         fullName,
         email: signupEmail,
         phone,
         password: signupPassword,
       });
-      onStateChange(res.nextState);
-      if (!res.ok || !res.pendingUserId || !res.otpCode) {
+      if (!res.ok || !res.pendingUserId) {
         setError(res.error || 'Registration failed.');
         return;
       }
       setPendingUserId(res.pendingUserId);
-      setExpectedOtp(res.otpCode);
+      setOtpExpiresAt(res.expiresAt ? new Date(res.expiresAt).getTime() : Date.now() + 300000);
+      setOtpPreview(res.otpPreview || null);
       setPolicyAccepted(false);
       setMode('policy');
+    } catch {
+      setError('Network error. Please check your connection and retry.');
     } finally {
       setBusy(false);
     }
@@ -208,56 +226,58 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setError(null);
     setMode('verify');
     setInfo(
-      isSupabaseConfigured
-        ? `A 6-digit verification code has been sent to ${signupEmail}.`
-        : `Verification code for ${signupEmail}: ${expectedOtp}`
+      otpPreview
+        ? `Verification code for ${signupEmail}: ${otpPreview} (valid for 5 minutes)`
+        : `A 6-digit verification code has been sent to ${signupEmail} (valid for 5 minutes).`
     );
+  };
+
+  const handleResendOtp = async () => {
+    if (!pendingUserId) return;
+    setError(null);
+    setResending(true);
+    try {
+      const res = await resendOtpRequest(pendingUserId);
+      if (!res.ok) {
+        setError(res.error || 'Unable to resend code.');
+        return;
+      }
+      setOtpExpiresAt(res.expiresAt ? new Date(res.expiresAt).getTime() : Date.now() + 300000);
+      setOtpPreview(res.otpPreview || null);
+      setOtpInput('');
+      setInfo(
+        res.otpPreview
+          ? `New verification code for ${signupEmail}: ${res.otpPreview} (valid for 5 minutes)`
+          : `A new 6-digit verification code has been sent to ${signupEmail}.`
+      );
+    } catch {
+      setError('Network error while resending code.');
+    } finally {
+      setResending(false);
+    }
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!pendingUserId) return;
     setError(null);
-    if (otpInput.trim() !== expectedOtp) {
-      setError('Invalid 6-digit OTP code. Please check and try again.');
+    if (secondsLeft <= 0) {
+      setError('Verification code expired (5-minute limit). Tap "Resend Code" for a new one.');
       return;
     }
-    if (!pendingUserId) return;
-    const device = fp || (await getDeviceFingerprint());
-    const targetUser = state.users.find((u) => u.id === pendingUserId);
-    const authEvent = targetUser
-      ? [
-          {
-            id: `sec-auth-${Date.now()}`,
-            fingerprint: `${device.shortId} (${device.hash.slice(0, 16)})`,
-            owner_user_id: targetUser.id,
-            owner_name: targetUser.full_name,
-            attempted_email: targetUser.email,
-            event_type: 'device_authenticated' as const,
-            details: `${targetUser.full_name} (${targetUser.reg_no || 'N/A'} • ${targetUser.email}) authenticated device "${device.label}" [ID: ${device.shortId}]`,
-            created_at: new Date().toISOString(),
-          },
-        ]
-      : [];
-
-    const nextState: AppState = {
-      ...state,
-      users: state.users.map((u) =>
-        u.id === pendingUserId
-          ? {
-              ...u,
-              email_verified: true,
-              device_fingerprint: device.hash,
-              device_label: device.label,
-            }
-          : u
-      ),
-      securityEvents: [...authEvent, ...state.securityEvents],
-    };
-    saveLocalState(nextState);
-    setSavedSessionUserId(pendingUserId, 'student');
-    onStateChange(nextState);
-    const verifiedUser = nextState.users.find((u) => u.id === pendingUserId);
-    if (verifiedUser) onAuthenticated(verifiedUser);
+    setBusy(true);
+    try {
+      const res = await verifyOtpRequest(pendingUserId, otpInput.trim());
+      if (!res.ok || !res.user) {
+        setError(res.error || 'Verification failed.');
+        return;
+      }
+      onAuthenticated(res.user);
+    } catch {
+      setError('Network error while verifying code.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -360,7 +380,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={
                       portal === 'super_admin'
-                        ? SUPER_ADMIN_EMAIL
+                        ? 'admin@mct.edu'
                         : portal === 'cr'
                         ? 'cr@mct.edu'
                         : 'you@gmail.com'
@@ -417,12 +437,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
           {isStudentPortal && mode === 'signup' && (
             <form onSubmit={handleNextSignupStep} className="space-y-5 overflow-hidden">
-              {/* Step Progress Header */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-emerald-400">
-                    Step {signupStep} of 4
-                  </span>
+                  <span className="font-semibold text-emerald-400">Step {signupStep} of 4</span>
                   <span className="text-slate-400">
                     {signupStep === 1 && 'Your Full Name'}
                     {signupStep === 2 && 'Email Address'}
@@ -438,7 +455,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </div>
               </div>
 
-              {/* Animated Step Body */}
               <div
                 key={signupStep}
                 className={stepDir === 'forward' ? 'animate-step-forward' : 'animate-step-back'}
@@ -448,7 +464,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     <div>
                       <h2 className="text-base font-bold text-white">What is your full name?</h2>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        Enter your official name as it appears on the MCT class list.
+                        Enter your full name to personalize your MCT AS portal.
                       </p>
                     </div>
                     <div className="relative">
@@ -471,7 +487,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     <div>
                       <h2 className="text-base font-bold text-white">Enter your email address</h2>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        Use any active personal email where you can receive your verification code.
+                        Use any active personal email where you can receive your 5-minute OTP code.
                       </p>
                     </div>
                     <div className="relative">
@@ -496,7 +512,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         Enter your MCT Registration Number
                       </h2>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        We will verify your registration number against the MCT class roster.
+                        Your Registration Number is used to verify your student record.
                       </p>
                     </div>
                     <div className="relative">
@@ -519,7 +535,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     <div>
                       <h2 className="text-base font-bold text-white">Secure your account</h2>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        Add your phone number and create a password to finish sign-up.
+                        Add your phone number and create a password to continue.
                       </p>
                     </div>
 
@@ -574,7 +590,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 )}
               </div>
 
-              {/* Navigation Controls */}
               <div className="flex items-center gap-2.5 pt-1">
                 {signupStep > 1 && (
                   <button
@@ -600,7 +615,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   ) : (
                     <>
                       <UserPlus className="w-4 h-4" />
-                      {busy ? 'Checking MCT Whitelist...' : 'Continue to Device Policy'}
+                      {busy ? 'Verifying Reg Number...' : 'Continue to Device Policy'}
                     </>
                   )}
                 </button>
@@ -634,11 +649,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div className="flex items-start gap-2.5">
                   <span className="font-mono font-bold text-amber-400">2.</span>
                   <p>
-                    <strong className="text-rose-300">Zero Proxy Attendance ({state.settings.lockout_hours}-Hour Lockout):</strong>{' '}
+                    <strong className="text-rose-300">Zero Proxy Attendance (6-Hour Lockout):</strong>{' '}
                     Do not sign into another student's account on your phone — even in
                     Incognito/Private mode. Any second-account attempt immediately rejects login,
                     logs out all sessions on this device, and locks the bound account for{' '}
-                    <strong>{state.settings.lockout_hours} hours</strong>.
+                    <strong>6 hours</strong>.
                   </p>
                 </div>
                 <div className="flex items-start gap-2.5">
@@ -692,28 +707,58 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   activate your account and lock it to this phone.
                 </p>
               </div>
+
+              {/* 5-Minute Live Countdown Badge */}
+              <div
+                className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-mono font-semibold border ${
+                  secondsLeft > 0
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                    : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                {secondsLeft > 0
+                  ? `Code expires in ${formatCountdown(secondsLeft)}`
+                  : 'Code expired (5-minute limit)'}
+              </div>
+
               <input
                 type="text"
                 maxLength={6}
                 required
+                disabled={secondsLeft <= 0}
                 value={otpInput}
                 onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ''))}
                 placeholder="000000"
-                className="w-full text-center tracking-[0.5em] font-mono text-2xl py-3 rounded-xl bg-slate-950 border border-slate-700 text-emerald-400 focus:outline-none focus:border-emerald-500"
+                className="w-full text-center tracking-[0.5em] font-mono text-2xl py-3 rounded-xl bg-slate-950 border border-slate-700 text-emerald-400 disabled:opacity-40 focus:outline-none focus:border-emerald-500"
               />
+
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition"
+                disabled={busy || secondsLeft <= 0}
+                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold text-sm transition"
               >
-                Confirm Code & Activate Account
+                {busy ? 'Authenticating Device...' : 'Confirm Code & Activate Account'}
               </button>
-              <button
-                type="button"
-                onClick={() => setMode('login')}
-                className="w-full text-xs text-slate-400 hover:text-slate-200"
-              >
-                Back to Sign In
-              </button>
+
+              <div className="flex items-center justify-between text-xs pt-1">
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  disabled={resending}
+                  className="inline-flex items-center gap-1 text-emerald-400 hover:underline disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`} />
+                  {resending ? 'Sending...' : 'Resend Code (5 min)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('login')}
+                  className="text-slate-400 hover:text-slate-200"
+                >
+                  Back to Sign In
+                </button>
+              </div>
             </form>
           )}
         </div>

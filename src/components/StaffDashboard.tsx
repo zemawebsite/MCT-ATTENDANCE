@@ -47,14 +47,12 @@ import {
 import { normalizeRegNo } from '../lib/fingerprint';
 import { captureCurrentPosition } from '../lib/geo';
 import {
-  createLectureObject,
   isUserLockedOut,
-  saveLocalState,
-  toggleLectureWindow,
-  updateUserRole,
+  staffActionRequest,
   type AppState,
-} from '../lib/store';
-import type { AttendanceRecord, Lecture, UserProfile, WhitelistStudent } from '../types';
+  type PortalKind,
+} from '../lib/api';
+import type { Lecture, UserProfile, WhitelistStudent } from '../types';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -62,9 +60,10 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 interface StaffDashboardProps {
+  portal: PortalKind;
   user: UserProfile;
   state: AppState;
-  onStateChange: (next: AppState) => void;
+  onRefresh: () => Promise<void>;
   onLogout: () => void;
 }
 
@@ -78,9 +77,10 @@ function todayIso(): string {
 }
 
 export const StaffDashboard: React.FC<StaffDashboardProps> = ({
+  portal,
   user,
   state,
-  onStateChange,
+  onRefresh,
   onLogout,
 }) => {
   const isSuperAdmin = user.role === 'super_admin';
@@ -278,9 +278,15 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const [defaultRadius, setDefaultRadius] = useState(String(state.settings.default_radius_m));
   const [lockoutHours, setLockoutHours] = useState(String(state.settings.lockout_hours));
 
-  const persist = (next: AppState) => {
-    saveLocalState(next);
-    onStateChange(next);
+  const runAction = async (payload: Record<string, unknown>, successMsg: string, sound: SystemSoundType = 'success') => {
+    const res = await staffActionRequest(portal, payload);
+    if (!res.ok) {
+      notify(res.error || 'Action failed.', 'alert');
+      return null;
+    }
+    await onRefresh();
+    notify(successMsg, sound);
+    return res;
   };
 
   // --- Handlers ---
@@ -292,269 +298,188 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       setGpsLng(fix.lng.toFixed(6));
       notify(`Captured GPS (${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)}) ±${fix.accuracy}m`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Unable to read GPS');
+      notify(err instanceof Error ? err.message : 'Unable to read GPS', 'alert');
     } finally {
       setGpsLoading(false);
     }
   };
 
-  const handleCreateLecture = (e: React.FormEvent) => {
+  const handleCreateLecture = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!courseCode.trim() || !courseTitle.trim()) return;
-    const lec = createLectureObject(
+    const code = courseCode.trim().toUpperCase();
+    const res = await runAction(
       {
-        course_code: courseCode.trim().toUpperCase(),
-        course_title: courseTitle.trim(),
-        lecturer_name: lecturerName.trim() || 'Departmental Lecturer',
-        venue_name: venueName.trim() || state.settings.default_venue,
-        lecture_date: lectureDate,
-        start_time: startTime,
-        end_time: endTime,
-        gps_lat: parseFloat(gpsLat) || state.settings.default_lat,
-        gps_lng: parseFloat(gpsLng) || state.settings.default_lng,
-        geofence_radius_m: parseInt(radiusM, 10) || state.settings.default_radius_m,
+        action: 'create_lecture',
+        lecture: {
+          course_code: code,
+          course_title: courseTitle.trim(),
+          lecturer_name: lecturerName.trim() || 'Departmental Lecturer',
+          venue_name: venueName.trim() || state.settings.default_venue,
+          lecture_date: lectureDate,
+          start_time: startTime,
+          end_time: endTime,
+          gps_lat: parseFloat(gpsLat) || state.settings.default_lat,
+          gps_lng: parseFloat(gpsLng) || state.settings.default_lng,
+          geofence_radius_m: parseInt(radiusM, 10) || state.settings.default_radius_m,
+        },
       },
-      user.id
+      `Scheduled ${code} for ${lectureDate}.`
     );
-    persist({ ...state, lectures: [lec, ...state.lectures] });
-    setSelectedLectureId(lec.id);
+    if (res?.id) setSelectedLectureId(String(res.id));
     setCourseCode('');
     setCourseTitle('');
     setLecturerName('');
-    notify(`Scheduled ${lec.course_code} for ${lec.lecture_date}.`);
   };
 
-  const handleToggleLecture = (lec: Lecture) => {
-    const updated = toggleLectureWindow(lec, !lec.is_active);
-    persist({
-      ...state,
-      lectures: state.lectures.map((l) => (l.id === lec.id ? updated : l)),
+  const handleToggleLecture = async (lec: Lecture) => {
+    const res = await staffActionRequest(portal, {
+      action: 'toggle_lecture',
+      lecture_id: lec.id,
     });
+    if (!res.ok) {
+      notify(res.error || 'Unable to toggle lecture.', 'alert');
+      return;
+    }
+    await onRefresh();
     notify(
-      updated.is_active
-        ? `Attendance OPEN for ${lec.course_code} — PIN: ${updated.session_pin}`
+      res.is_active
+        ? `Attendance OPEN for ${lec.course_code} — PIN: ${res.session_pin}`
         : `Attendance CLOSED for ${lec.course_code}`,
-      updated.is_active ? 'toggle_on' : 'toggle_off'
+      res.is_active ? 'toggle_on' : 'toggle_off'
     );
   };
 
   const handleUpdateLectureGps = async (lec: Lecture) => {
     try {
       const fix = await captureCurrentPosition();
-      persist({
-        ...state,
-        lectures: state.lectures.map((l) =>
-          l.id === lec.id ? { ...l, gps_lat: fix.lat, gps_lng: fix.lng } : l
-        ),
-      });
-      notify(`Updated ${lec.course_code} GPS to your current venue coordinates.`);
+      await runAction(
+        {
+          action: 'update_lecture_gps',
+          lecture_id: lec.id,
+          gps_lat: fix.lat,
+          gps_lng: fix.lng,
+        },
+        `Updated ${lec.course_code} GPS to your current venue coordinates.`
+      );
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not update GPS.');
+      notify(err instanceof Error ? err.message : 'Could not update GPS.', 'alert');
     }
   };
 
-  const handleDeleteLecture = (lectureId: string) => {
+  const handleDeleteLecture = async (lectureId: string) => {
     if (!isSuperAdmin) return;
-    persist({
-      ...state,
-      lectures: state.lectures.filter((l) => l.id !== lectureId),
-      attendance: state.attendance.filter((a) => a.lecture_id !== lectureId),
-    });
-    notify('Lecture and its attendance records deleted.', 'alert');
+    await runAction(
+      { action: 'delete_lecture', lecture_id: lectureId },
+      'Lecture and its attendance records deleted.',
+      'alert'
+    );
   };
 
-  const handleManualOverride = (student: WhitelistStudent) => {
+  const handleManualOverride = async (student: WhitelistStudent) => {
     if (!selectedLectureId) return;
-    const already = state.attendance.some(
-      (a) =>
-        a.lecture_id === selectedLectureId &&
-        normalizeRegNo(a.reg_no) === normalizeRegNo(student.reg_no)
+    await runAction(
+      {
+        action: 'manual_attendance',
+        lecture_id: selectedLectureId,
+        student_id: student.id,
+        reg_no: student.reg_no,
+        full_name: student.full_name,
+        notes: manualNote.trim() || 'Manual override by CR/Admin',
+      },
+      `Manually marked ${student.full_name} present.`
     );
-    if (already) {
-      notify(`${student.full_name} is already marked present for this lecture.`);
-      return;
-    }
-    const matchedUser = state.users.find(
-      (u) => u.reg_no && normalizeRegNo(u.reg_no) === normalizeRegNo(student.reg_no)
-    );
-    const rec: AttendanceRecord = {
-      id: `att-man-${Date.now()}`,
-      lecture_id: selectedLectureId,
-      student_id: matchedUser?.id || student.id,
-      reg_no: student.reg_no,
-      full_name: student.full_name,
-      checked_in_at: new Date().toISOString(),
-      mode: 'manual_override',
-      marked_by: user.id,
-      notes: manualNote.trim() || 'Manual override by CR/Admin',
-    };
-    persist({ ...state, attendance: [rec, ...state.attendance] });
-    notify(`Manually marked ${student.full_name} present.`);
   };
 
-  const handleDeleteAttendance = (recordId: string) => {
+  const handleDeleteAttendance = async (recordId: string) => {
     if (!isSuperAdmin) return;
-    persist({
-      ...state,
-      attendance: state.attendance.filter((a) => a.id !== recordId),
-    });
-    notify('Attendance record deleted.', 'alert');
+    await runAction(
+      { action: 'delete_attendance', record_id: recordId },
+      'Attendance record deleted.',
+      'alert'
+    );
   };
 
-  const handleAddWhitelistStudent = (e: React.FormEvent) => {
+  const handleAddWhitelistStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     const norm = normalizeRegNo(newWlReg);
     if (!norm || !newWlName.trim()) return;
-    if (state.whitelist.some((w) => normalizeRegNo(w.reg_no) === norm)) {
-      notify('A student with this Registration Number already exists on the whitelist.');
-      return;
-    }
-    const nextSn = Math.max(0, ...state.whitelist.map((w) => w.sn)) + 1;
-    const added: WhitelistStudent = {
-      id: `wl-${Date.now()}`,
-      sn: nextSn,
-      reg_no: norm,
-      full_name: newWlName.trim(),
-    };
-    persist({ ...state, whitelist: [...state.whitelist, added] });
+    await runAction(
+      { action: 'add_whitelist', reg_no: norm, full_name: newWlName.trim() },
+      `Added ${newWlName.trim()} (${norm}) to Master Whitelist.`
+    );
     setNewWlReg('');
     setNewWlName('');
-    notify(`Added ${added.full_name} (${added.reg_no}) to Master Whitelist.`);
   };
 
-  const handleSaveWlEdit = (id: string) => {
+  const handleSaveWlEdit = async (id: string) => {
     const norm = normalizeRegNo(editWlReg);
     if (!norm || !editWlName.trim()) return;
-    persist({
-      ...state,
-      whitelist: state.whitelist.map((w) =>
-        w.id === id
-          ? {
-              ...w,
-              reg_no: norm,
-              full_name: editWlName.trim(),
-              needs_reg_update: false,
-              flag_reason: undefined,
-            }
-          : w
-      ),
-    });
+    await runAction(
+      { action: 'edit_whitelist', id, reg_no: norm, full_name: editWlName.trim() },
+      'Updated student whitelist record.'
+    );
     setEditingWlId(null);
-    notify('Updated student whitelist record.');
   };
 
   const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const parsed = parseWhitelistCsv(String(reader.result || ''));
       if (parsed.length === 0) {
-        notify('No valid rows found in CSV. Use columns: reg_no, full_name');
+        notify('No valid rows found in CSV. Use columns: reg_no, full_name', 'alert');
         return;
       }
-      const existingRegs = new Set(state.whitelist.map((w) => normalizeRegNo(w.reg_no)));
-      let nextSn = Math.max(0, ...state.whitelist.map((w) => w.sn)) + 1;
-      const toAdd: WhitelistStudent[] = [];
-      for (const row of parsed) {
-        const norm = normalizeRegNo(row.reg_no);
-        if (!existingRegs.has(norm)) {
-          existingRegs.add(norm);
-          toAdd.push({
-            id: `wl-csv-${Date.now()}-${nextSn}`,
-            sn: nextSn++,
-            reg_no: norm,
-            full_name: row.full_name,
-          });
-        }
-      }
-      persist({ ...state, whitelist: [...state.whitelist, ...toAdd] });
-      notify(`Imported ${toAdd.length} new student(s) into Master Whitelist.`);
+      await runAction(
+        { action: 'bulk_whitelist', rows: parsed },
+        `Imported ${parsed.length} student record(s) into Master Whitelist.`
+      );
     };
     reader.readAsText(file);
     e.target.value = '';
   };
 
-  const handleReviewRequest = (reqId: string, approve: boolean) => {
-    const req = state.changeRequests.find((r) => r.id === reqId);
-    if (!req) return;
-    let updatedUsers = state.users;
-    if (approve && req.request_type === 'email_change' && req.requested_value) {
-      // Update email WITHOUT unlinking device_fingerprint!
-      updatedUsers = state.users.map((u) =>
-        u.id === req.student_id ? { ...u, email: req.requested_value!.toLowerCase() } : u
-      );
-    }
-    persist({
-      ...state,
-      users: updatedUsers,
-      changeRequests: state.changeRequests.map((r) =>
-        r.id === reqId
-          ? {
-              ...r,
-              status: approve ? 'approved' : 'rejected',
-              reviewed_by: user.id,
-              reviewed_at: new Date().toISOString(),
-            }
-          : r
-      ),
-    });
-    notify(`Request ${approve ? 'approved (device binding preserved)' : 'rejected'}.`);
+  const handleReviewRequest = async (reqId: string, approve: boolean) => {
+    await runAction(
+      { action: 'review_request', request_id: reqId, approve },
+      `Request ${approve ? 'approved (device binding preserved)' : 'rejected'}.`
+    );
   };
 
-  const handleUnbindDevice = (targetUser: UserProfile) => {
-    persist({
-      ...state,
-      users: state.users.map((u) =>
-        u.id === targetUser.id
-          ? { ...u, device_fingerprint: null, device_label: null, locked_until: null, lock_reason: null }
-          : u
-      ),
-      securityEvents: [
-        {
-          id: `sec-${Date.now()}`,
-          fingerprint: targetUser.device_fingerprint?.slice(0, 8) || 'NONE',
-          owner_user_id: targetUser.id,
-          owner_name: targetUser.full_name,
-          attempted_email: targetUser.email,
-          event_type: 'device_unbound',
-          details: `Emergency device reset & lockout cleared by ${user.full_name} (${user.role}).`,
-          created_at: new Date().toISOString(),
-        },
-        ...state.securityEvents,
-      ],
-    });
-    notify(`Unbound device & cleared any lockout for ${targetUser.full_name}.`);
+  const handleUnbindDevice = async (targetUser: UserProfile) => {
+    await runAction(
+      { action: 'unbind_device', user_id: targetUser.id },
+      `Unbound device & cleared any lockout for ${targetUser.full_name}.`
+    );
   };
 
-  const handleDeleteUserAccount = (targetUser: UserProfile) => {
+  const handleDeleteUserAccount = async (targetUser: UserProfile) => {
     if (!isSuperAdmin || targetUser.id === user.id) return;
-    persist({
-      ...state,
-      users: state.users.filter((u) => u.id !== targetUser.id),
-      whitelist: state.whitelist.map((w) =>
-        w.claimed_by === targetUser.id ? { ...w, claimed_by: null } : w
-      ),
-      attendance: state.attendance.filter((a) => a.student_id !== targetUser.id),
-    });
-    notify(`Deleted account for ${targetUser.full_name}.`, 'alert');
+    await runAction(
+      { action: 'delete_user', user_id: targetUser.id },
+      `Deleted account for ${targetUser.full_name}.`,
+      'alert'
+    );
   };
 
-  const handleSaveSettings = (e: React.FormEvent) => {
+  const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isSuperAdmin) return;
-    persist({
-      ...state,
-      settings: {
-        ...state.settings,
-        default_venue: defaultVenue.trim(),
-        default_lat: parseFloat(defaultLat) || state.settings.default_lat,
-        default_lng: parseFloat(defaultLng) || state.settings.default_lng,
-        default_radius_m: parseInt(defaultRadius, 10) || 75,
-        lockout_hours: parseInt(lockoutHours, 10) || 6,
+    await runAction(
+      {
+        action: 'save_settings',
+        settings: {
+          default_venue: defaultVenue.trim(),
+          default_lat: parseFloat(defaultLat) || state.settings.default_lat,
+          default_lng: parseFloat(defaultLng) || state.settings.default_lng,
+          default_radius_m: parseInt(defaultRadius, 10) || 75,
+          lockout_hours: parseInt(lockoutHours, 10) || 6,
+        },
       },
-    });
-    notify('System settings updated.');
+      'System settings updated.'
+    );
   };
 
   // --- Computed ---
@@ -1524,12 +1449,13 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           <select
                             value={u.role}
                             onChange={(e) =>
-                              onStateChange(
-                                updateUserRole(
-                                  state,
-                                  u.id,
-                                  e.target.value as 'student' | 'cr' | 'super_admin'
-                                )
+                              void runAction(
+                                {
+                                  action: 'update_role',
+                                  user_id: u.id,
+                                  role: e.target.value,
+                                },
+                                `Updated role for ${u.full_name} to ${e.target.value}.`
                               )
                             }
                             className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px] text-white"

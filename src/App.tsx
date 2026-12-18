@@ -3,43 +3,37 @@ import { AuthScreen } from './components/AuthScreen';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { StaffDashboard } from './components/StaffDashboard';
 import { StudentDashboard } from './components/StudentDashboard';
-import { fetchCloudState } from './lib/cloudSync';
 import {
-  getSavedSessionUserId,
-  loadLocalState,
+  EMPTY_APP_STATE,
+  fetchPortalSession,
+  getAuthToken,
   loadOfflineQueue,
-  saveLocalState,
   saveOfflineQueue,
-  setSavedSessionUserId,
+  setAuthToken,
+  submitAttendanceCheckIn,
   type AppState,
   type PortalKind,
-} from './lib/store';
-import { isSupabaseConfigured, supabase } from './lib/supabase';
-import type { AttendanceRecord, OfflinePendingCheckIn, UserProfile } from './types';
+} from './lib/api';
+import type { OfflinePendingCheckIn, UserProfile } from './types';
 
 interface AppProps {
   portal?: PortalKind;
 }
 
 export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
-  const [state, setState] = useState<AppState>(() => loadLocalState());
+  const [state, setState] = useState<AppState>(EMPTY_APP_STATE);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [bootstrapping, setBootstrapping] = useState<boolean>(() =>
+    Boolean(getAuthToken(portal))
+  );
   const [offlineQueue, setOfflineQueue] = useState<OfflinePendingCheckIn[]>(() =>
     loadOfflineQueue()
   );
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [currentUserId, setCurrentUserId] = useState<string | null>(() =>
-    getSavedSessionUserId(portal)
-  );
 
-  // Validate that saved session matches this portal's required role
-  const rawUser: UserProfile | null =
-    state.users.find((u) => u.id === currentUserId) || null;
-  const currentUser: UserProfile | null =
-    rawUser && rawUser.role === portal ? rawUser : null;
-
-  // Auto-reload once when a newer Service Worker takes control so users never see stale cached UI
+  // Auto-reload once when a newer Service Worker takes control
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
     let refreshing = false;
@@ -54,81 +48,78 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
     };
   }, []);
 
-  // Pull live state from Cloudflare D1 (Database: MCT) on mount and every 15s while online
+  const refreshSession = useCallback(async () => {
+    const token = getAuthToken(portal);
+    if (!token) {
+      setCurrentUser(null);
+      setBootstrapping(false);
+      return;
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setBootstrapping(false);
+      return;
+    }
+    try {
+      const res = await fetchPortalSession(portal);
+      if (res.ok && res.user && res.state && res.user.role === portal) {
+        setCurrentUser(res.user);
+        setState(res.state);
+      } else {
+        setAuthToken(portal, null);
+        setCurrentUser(null);
+      }
+    } catch {
+      // Keep current in-memory state if temporarily offline
+    } finally {
+      setBootstrapping(false);
+    }
+  }, [portal]);
+
+  // Initial session hydration + live 8s polling while signed in
   useEffect(() => {
-    let active = true;
-    const pull = async () => {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-      const remote = await fetchCloudState();
-      if (!active || !remote || !remote.whitelist || remote.whitelist.length === 0) return;
-      saveLocalState(remote, false);
-      setState(remote);
-    };
-    void pull();
+    void refreshSession();
     const timer = window.setInterval(() => {
-      void pull();
+      if (getAuthToken(portal)) {
+        void refreshSession();
+      }
     }, 8000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, []);
+    return () => window.clearInterval(timer);
+  }, [portal, refreshSession]);
 
-  // Keep MCT AS, MCT CR, and MCT AD in real-time sync across tabs
-  useEffect(() => {
-    const onStorage = () => {
-      setState(loadLocalState());
-      setOfflineQueue(loadOfflineQueue());
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
-
-  const syncOfflineCheckIns = useCallback(() => {
-    setOfflineQueue((prevQueue) => {
-      if (prevQueue.length === 0) return prevQueue;
-      setState((prevState) => {
-        const newRecords: AttendanceRecord[] = [];
-        for (const item of prevQueue) {
-          const lec = prevState.lectures.find((l) => l.id === item.lecture_id);
-          const alreadyMarked = prevState.attendance.some(
-            (a) => a.lecture_id === item.lecture_id && a.student_id === item.student_id
-          );
-          if (lec && lec.session_token === item.session_token_used && !alreadyMarked) {
-            newRecords.push({
-              id: `att-sync-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              lecture_id: item.lecture_id,
-              student_id: item.student_id,
-              reg_no: item.reg_no,
-              full_name: item.full_name,
-              checked_in_at: new Date().toISOString(),
-              client_captured_at: item.client_captured_at,
-              session_token_used: item.session_token_used,
-              device_fingerprint: item.device_fingerprint,
-              gps_lat: item.gps_lat,
-              gps_lng: item.gps_lng,
-              gps_accuracy_m: item.gps_accuracy_m,
-              distance_m: item.distance_m,
-              mode: 'offline_synced',
-            });
-          }
-        }
-        const nextState: AppState = {
-          ...prevState,
-          attendance: [...newRecords, ...prevState.attendance],
-        };
-        saveLocalState(nextState);
-        return nextState;
-      });
-      saveOfflineQueue([]);
-      return [];
-    });
-  }, []);
+  const syncOfflineCheckIns = useCallback(async () => {
+    const queue = loadOfflineQueue();
+    if (queue.length === 0 || portal !== 'student') return;
+    const remaining: OfflinePendingCheckIn[] = [];
+    for (const item of queue) {
+      try {
+        const res = await submitAttendanceCheckIn({
+          lecture_id: item.lecture_id,
+          session_token_used: item.session_token_used,
+          device_fingerprint: item.device_fingerprint,
+          gps_lat: item.gps_lat,
+          gps_lng: item.gps_lng,
+          gps_accuracy_m: item.gps_accuracy_m,
+          distance_m: item.distance_m,
+          client_captured_at: item.client_captured_at,
+          mode: 'offline_synced',
+        });
+        if (!res.ok) remaining.push(item);
+      } catch {
+        remaining.push(item);
+      }
+    }
+    saveOfflineQueue(remaining);
+    setOfflineQueue(remaining);
+    if (remaining.length < queue.length) {
+      await refreshSession();
+    }
+  }, [portal, refreshSession]);
 
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      syncOfflineCheckIns();
+      void syncOfflineCheckIns();
+      void refreshSession();
     };
     const handleOffline = () => setIsOnline(false);
 
@@ -138,7 +129,7 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [syncOfflineCheckIns]);
+  }, [syncOfflineCheckIns, refreshSession]);
 
   const handleQueueOffline = (item: OfflinePendingCheckIn) => {
     const next = [...offlineQueue, item];
@@ -146,13 +137,19 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
     saveOfflineQueue(next);
   };
 
-  const handleLogout = async () => {
-    setSavedSessionUserId(null, portal);
-    setCurrentUserId(null);
-    if (isSupabaseConfigured && supabase) {
-      await supabase.auth.signOut();
-    }
+  const handleLogout = () => {
+    setAuthToken(portal, null);
+    setCurrentUser(null);
+    setState(EMPTY_APP_STATE);
   };
+
+  if (bootstrapping) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-300 flex items-center justify-center text-sm">
+        Loading MCT Portal...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -161,9 +158,10 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
       {!currentUser ? (
         <AuthScreen
           portal={portal}
-          state={state}
-          onStateChange={setState}
-          onAuthenticated={(u) => setCurrentUserId(u.id)}
+          onAuthenticated={(u) => {
+            setCurrentUser(u);
+            void refreshSession();
+          }}
         />
       ) : portal === 'student' ? (
         <StudentDashboard
@@ -171,16 +169,17 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
           state={state}
           isOnline={isOnline}
           offlineQueue={offlineQueue}
-          onStateChange={setState}
+          onRefresh={refreshSession}
           onQueueOffline={handleQueueOffline}
-          onSyncOffline={syncOfflineCheckIns}
+          onSyncOffline={() => void syncOfflineCheckIns()}
           onLogout={handleLogout}
         />
       ) : (
         <StaffDashboard
+          portal={portal}
           user={currentUser}
           state={state}
-          onStateChange={setState}
+          onRefresh={refreshSession}
           onLogout={handleLogout}
         />
       )}

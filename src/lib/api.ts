@@ -1,0 +1,258 @@
+import { getDeviceFingerprint } from './fingerprint';
+import type {
+  AttendanceRecord,
+  ChangeRequestType,
+  Lecture,
+  OfflinePendingCheckIn,
+  ProfileChangeRequest,
+  SecurityEvent,
+  SystemSettings,
+  UserProfile,
+  UserRole,
+  WhitelistStudent,
+} from '../types';
+
+export type PortalKind = 'student' | 'cr' | 'super_admin';
+
+export interface AppState {
+  whitelist: WhitelistStudent[];
+  users: UserProfile[];
+  lectures: Lecture[];
+  attendance: AttendanceRecord[];
+  changeRequests: ProfileChangeRequest[];
+  securityEvents: SecurityEvent[];
+  settings: SystemSettings;
+}
+
+const API_BASE =
+  (import.meta.env.VITE_MCT_API_URL as string | undefined) ||
+  'https://mct.rojel-nigeria.workers.dev';
+
+const TOKEN_PREFIX = 'mct_session_token_';
+const OFFLINE_QUEUE_KEY = 'mct_as_offline_queue_v1';
+
+export function getAuthToken(portal: PortalKind): string | null {
+  try {
+    return localStorage.getItem(`${TOKEN_PREFIX}${portal}`);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(portal: PortalKind, token: string | null): void {
+  try {
+    const key = `${TOKEN_PREFIX}${portal}`;
+    if (token) localStorage.setItem(key, token);
+    else localStorage.removeItem(key);
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadOfflineQueue(): OfflinePendingCheckIn[] {
+  try {
+    const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+    return raw ? (JSON.parse(raw) as OfflinePendingCheckIn[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveOfflineQueue(queue: OfflinePendingCheckIn[]): void {
+  try {
+    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+  } catch {
+    // Ignore
+  }
+}
+
+export function isUserLockedOut(user: UserProfile): { locked: boolean; remainingText: string } {
+  if (!user.locked_until) return { locked: false, remainingText: '' };
+  const diff = new Date(user.locked_until).getTime() - Date.now();
+  if (diff <= 0) return { locked: false, remainingText: '' };
+  const hours = Math.floor(diff / 3600000);
+  const mins = Math.ceil((diff % 3600000) / 60000);
+  return { locked: true, remainingText: `${hours}h ${mins}m` };
+}
+
+async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+  portal?: PortalKind
+): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((options.headers as Record<string, string>) || {}),
+  };
+  if (portal) {
+    const token = getAuthToken(portal);
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const data = (await res.json()) as T;
+  return data;
+}
+
+export async function loginRequest(
+  portal: PortalKind,
+  email: string,
+  password: string
+): Promise<{ ok: boolean; token?: string; user?: UserProfile; error?: string }> {
+  const fp = await getDeviceFingerprint();
+  const res = await apiFetch<{ ok: boolean; token?: string; user?: UserProfile; error?: string }>(
+    '/api/auth/login',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        portal,
+        email,
+        password,
+        device_fingerprint: fp.hash,
+        device_short_id: fp.shortId,
+        device_label: fp.label,
+      }),
+    }
+  );
+  if (res.ok && res.token) {
+    setAuthToken(portal, res.token);
+  }
+  return res;
+}
+
+export async function signupRequest(params: {
+  regNo: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  password: string;
+}): Promise<{
+  ok: boolean;
+  pendingUserId?: string;
+  matchedName?: string;
+  matchedRegNo?: string;
+  expiresAt?: string;
+  otpExpiresInSeconds?: number;
+  otpPreview?: string;
+  error?: string;
+}> {
+  const fp = await getDeviceFingerprint();
+  return apiFetch('/api/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...params,
+      device_fingerprint: fp.hash,
+      device_short_id: fp.shortId,
+      device_label: fp.label,
+    }),
+  });
+}
+
+export async function resendOtpRequest(userId: string): Promise<{
+  ok: boolean;
+  expiresAt?: string;
+  otpExpiresInSeconds?: number;
+  otpPreview?: string;
+  error?: string;
+}> {
+  return apiFetch('/api/auth/resend-otp', {
+    method: 'POST',
+    body: JSON.stringify({ userId }),
+  });
+}
+
+export async function verifyOtpRequest(
+  userId: string,
+  otpCode: string
+): Promise<{ ok: boolean; token?: string; user?: UserProfile; expired?: boolean; error?: string }> {
+  const fp = await getDeviceFingerprint();
+  const res = await apiFetch<{
+    ok: boolean;
+    token?: string;
+    user?: UserProfile;
+    expired?: boolean;
+    error?: string;
+  }>('/api/auth/verify-otp', {
+    method: 'POST',
+    body: JSON.stringify({
+      userId,
+      otpCode,
+      device_fingerprint: fp.hash,
+      device_short_id: fp.shortId,
+      device_label: fp.label,
+    }),
+  });
+  if (res.ok && res.token) {
+    setAuthToken('student', res.token);
+  }
+  return res;
+}
+
+export async function fetchPortalSession(
+  portal: PortalKind
+): Promise<{ ok: boolean; user?: UserProfile; state?: AppState; error?: string }> {
+  const token = getAuthToken(portal);
+  if (!token) return { ok: false, error: 'No session' };
+  return apiFetch('/api/me', { method: 'GET' }, portal);
+}
+
+export async function submitAttendanceCheckIn(payload: {
+  lecture_id: string;
+  pin?: string;
+  session_token_used?: string;
+  device_fingerprint?: string;
+  gps_lat?: number | null;
+  gps_lng?: number | null;
+  gps_accuracy_m?: number | null;
+  distance_m?: number | null;
+  client_captured_at?: string;
+  mode?: 'online' | 'offline_synced';
+}): Promise<{ ok: boolean; id?: string; alreadyMarked?: boolean; error?: string }> {
+  return apiFetch(
+    '/api/attendance/checkin',
+    { method: 'POST', body: JSON.stringify(payload) },
+    'student'
+  );
+}
+
+export async function submitProfileRequest(payload: {
+  request_type: ChangeRequestType;
+  requested_value?: string;
+  reason: string;
+}): Promise<{ ok: boolean; id?: string; error?: string }> {
+  return apiFetch(
+    '/api/requests',
+    { method: 'POST', body: JSON.stringify(payload) },
+    'student'
+  );
+}
+
+export async function staffActionRequest(
+  portal: PortalKind,
+  payload: Record<string, unknown>
+): Promise<{ ok: boolean; [key: string]: unknown; error?: string }> {
+  return apiFetch(
+    '/api/staff/action',
+    { method: 'POST', body: JSON.stringify(payload) },
+    portal
+  );
+}
+
+export const EMPTY_APP_STATE: AppState = {
+  whitelist: [],
+  users: [],
+  lectures: [],
+  attendance: [],
+  changeRequests: [],
+  securityEvents: [],
+  settings: {
+    super_admin_email: 'wisdomnwajiaku2007@gmail.com',
+    default_lat: 6.3106,
+    default_lng: 7.5378,
+    default_radius_m: 75,
+    default_venue: 'MCT Lecture Hall',
+    lockout_hours: 6,
+    payment_gate_enabled: false,
+  },
+};
+
+export type { Lecture, UserRole };

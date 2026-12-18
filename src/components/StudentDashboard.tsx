@@ -23,12 +23,11 @@ import {
 import { getDeviceFingerprint } from '../lib/fingerprint';
 import { captureCurrentPosition, evaluateGeofence } from '../lib/geo';
 import {
-  createChangeRequestObject,
-  saveLocalState,
+  submitAttendanceCheckIn,
+  submitProfileRequest,
   type AppState,
-} from '../lib/store';
+} from '../lib/api';
 import type {
-  AttendanceRecord,
   ChangeRequestType,
   Lecture,
   OfflinePendingCheckIn,
@@ -40,7 +39,7 @@ interface StudentDashboardProps {
   state: AppState;
   isOnline: boolean;
   offlineQueue: OfflinePendingCheckIn[];
-  onStateChange: (next: AppState) => void;
+  onRefresh: () => Promise<void>;
   onQueueOffline: (item: OfflinePendingCheckIn) => void;
   onSyncOffline: () => void;
   onLogout: () => void;
@@ -67,7 +66,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   state,
   isOnline,
   offlineQueue,
-  onStateChange,
+  onRefresh,
   onQueueOffline,
   onSyncOffline,
   onLogout,
@@ -206,29 +205,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         return;
       }
 
-      const newRecord: AttendanceRecord = {
-        id: `att-${Date.now()}`,
+      const res = await submitAttendanceCheckIn({
         lecture_id: selectedLecture.id,
-        student_id: user.id,
-        reg_no: user.reg_no || 'N/A',
-        full_name: user.full_name,
-        checked_in_at: new Date().toISOString(),
-        client_captured_at: new Date().toISOString(),
+        pin: pinInput.trim(),
         session_token_used: selectedLecture.session_token,
         device_fingerprint: fp.hash,
         gps_lat: lat,
         gps_lng: lng,
         gps_accuracy_m: accuracy,
         distance_m: distanceM,
+        client_captured_at: new Date().toISOString(),
         mode: 'online',
-      };
-
-      const nextState: AppState = {
-        ...state,
-        attendance: [newRecord, ...state.attendance],
-      };
-      saveLocalState(nextState);
-      onStateChange(nextState);
+      });
+      if (!res.ok) {
+        setCheckInError(res.error || 'Check-in failed.');
+        return;
+      }
+      await onRefresh();
       setCheckInSuccess(`Attendance confirmed for ${selectedLecture.course_code}!`);
       setPinInput('');
     } catch (err) {
@@ -238,16 +231,19 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     }
   };
 
-  const handleSubmitChangeRequest = (e: React.FormEvent) => {
+  const handleSubmitChangeRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reqReason.trim()) return;
-    const req = createChangeRequestObject(user, reqType, reqValue.trim(), reqReason.trim());
-    const nextState: AppState = {
-      ...state,
-      changeRequests: [req, ...state.changeRequests],
-    };
-    saveLocalState(nextState);
-    onStateChange(nextState);
+    const res = await submitProfileRequest({
+      request_type: reqType,
+      requested_value: reqValue.trim(),
+      reason: reqReason.trim(),
+    });
+    if (!res.ok) {
+      setReqFeedback(res.error || 'Unable to submit request.');
+      return;
+    }
+    await onRefresh();
     setReqValue('');
     setReqReason('');
     setReqFeedback(
