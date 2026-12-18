@@ -23,7 +23,14 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: false, // Each web app (MCT AS, MCT CR, MCT AD) ships its own manifest
-      includeAssets: ['icon-student.svg', 'icon-mct-cr.svg', 'icon-mct-ad.svg'],
+      includeAssets: [
+        'icon-student-192.png',
+        'icon-student-512.png',
+        'icon-mct-cr-192.png',
+        'icon-mct-cr-512.png',
+        'icon-mct-ad-192.png',
+        'icon-mct-ad-512.png',
+      ],
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest}'],
         runtimeCaching: [

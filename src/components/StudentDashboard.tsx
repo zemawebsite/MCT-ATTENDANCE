@@ -81,7 +81,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [checkInBusy, setCheckInBusy] = useState(false);
   const [checkInError, setCheckInError] = useState<string | null>(null);
   const [checkInSuccess, setCheckInSuccess] = useState<string | null>(null);
-  const [bypassGpsForDemo, setBypassGpsForDemo] = useState(false);
 
   // Account change request state
   const [reqType, setReqType] = useState<ChangeRequestType>('email_change');
@@ -160,36 +159,24 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         return;
       }
 
-      let lat: number | null = null;
-      let lng: number | null = null;
-      let accuracy: number | null = null;
-      let distanceM: number | null = null;
-
-      if (!bypassGpsForDemo) {
-        const fix = await captureCurrentPosition();
-        lat = fix.lat;
-        lng = fix.lng;
-        accuracy = fix.accuracy;
-        const geo = evaluateGeofence(
-          fix.lat,
-          fix.lng,
-          fix.accuracy,
-          selectedLecture.gps_lat,
-          selectedLecture.gps_lng,
-          selectedLecture.geofence_radius_m
+      const fix = await captureCurrentPosition();
+      const lat = fix.lat;
+      const lng = fix.lng;
+      const accuracy = fix.accuracy;
+      const geo = evaluateGeofence(
+        fix.lat,
+        fix.lng,
+        fix.accuracy,
+        selectedLecture.gps_lat,
+        selectedLecture.gps_lng,
+        selectedLecture.geofence_radius_m
+      );
+      const distanceM = geo.distanceM;
+      if (!geo.withinFence) {
+        setCheckInError(
+          `You are ${geo.distanceM}m away from ${selectedLecture.venue_name} (allowed radius: ${geo.effectiveRadiusM}m including GPS drift). Move inside the lecture hall and retry.`
         );
-        distanceM = geo.distanceM;
-        if (!geo.withinFence) {
-          setCheckInError(
-            `You are ${geo.distanceM}m away from ${selectedLecture.venue_name} (allowed radius: ${geo.effectiveRadiusM}m including GPS drift). Move inside the lecture hall and retry.`
-          );
-          return;
-        }
-      } else {
-        lat = selectedLecture.gps_lat;
-        lng = selectedLecture.gps_lng;
-        accuracy = 12;
-        distanceM = 8;
+        return;
       }
 
       // If offline, cache check-in locally with cryptographic session token
@@ -781,16 +768,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     className="w-full text-center tracking-[0.4em] font-mono text-xl py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-400 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
-
-                <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={bypassGpsForDemo}
-                    onChange={(e) => setBypassGpsForDemo(e.target.checked)}
-                    className="rounded border-slate-700 bg-slate-950 text-emerald-500"
-                  />
-                  Simulate inside ESUT lecture hall GPS (for off-campus testing)
-                </label>
 
                 <button
                   type="submit"

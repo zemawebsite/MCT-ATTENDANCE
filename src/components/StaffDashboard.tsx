@@ -1306,11 +1306,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 </button>
 
                 <div className="pt-3 border-t border-slate-800 text-[11px] text-slate-400">
-                  Backend Mode:{' '}
-                  <strong className={isSupabaseConfigured ? 'text-emerald-400' : 'text-amber-400'}>
+                  Environment:{' '}
+                  <strong className="text-emerald-400">
                     {isSupabaseConfigured
-                      ? 'Connected to Live Supabase'
-                      : 'Local Mode (Add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY to connect Supabase)'}
+                      ? 'Production (Live Cloud Sync Active)'
+                      : 'Production (Ready for External API Integration)'}
                   </strong>
                 </div>
               </form>

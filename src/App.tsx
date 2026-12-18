@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Database } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
+import { InstallAppBanner } from './components/InstallAppBanner';
 import { StaffDashboard } from './components/StaffDashboard';
 import { StudentDashboard } from './components/StudentDashboard';
 import {
@@ -118,20 +118,9 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
     }
   };
 
-  const portalLabel =
-    portal === 'student' ? 'MCT AS' : portal === 'cr' ? 'MCT CR' : 'MCT AD';
-
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      {!isSupabaseConfigured && (
-        <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 text-center text-[11px] text-amber-300 flex items-center justify-center gap-1.5">
-          <Database className="w-3.5 h-3.5 shrink-0" />
-          <span>
-            <strong>{portalLabel} • Local Mode</strong> — Ready for external API & Supabase
-            integration.
-          </span>
-        </div>
-      )}
+      <InstallAppBanner portal={portal} />
 
       {!currentUser ? (
         <AuthScreen

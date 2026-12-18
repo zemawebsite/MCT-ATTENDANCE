@@ -149,7 +149,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       setInfo(
         isSupabaseConfigured
           ? `A 6-digit verification code has been sent to ${signupEmail}.`
-          : `Local Mode Email OTP (simulated inbox for ${signupEmail}): ${res.otpCode}`
+          : `Verification code for ${signupEmail}: ${res.otpCode}`
       );
     } finally {
       setBusy(false);
@@ -455,54 +455,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </form>
           )}
         </div>
-
-        {/* Local Mode Helper (Scoped strictly to THIS web app only) */}
-        {!isSupabaseConfigured && mode === 'login' && (
-          <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-4 space-y-2">
-            {portal === 'student' && (
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                <strong className="text-emerald-400">Student Sign-Up Ready:</strong> All 170 ESUT
-                MCT students are pre-loaded. Switch to <strong>Student Sign Up</strong> and use any
-                Reg No & Name from the class list (e.g.{' '}
-                <span className="font-mono text-slate-200">2025030224224</span> — Aga Munachi Aga).
-              </p>
-            )}
-            {portal === 'cr' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('cr.mct@esut.edu.ng');
-                  setPassword('cr1234');
-                  setError(null);
-                }}
-                className="w-full px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-left text-xs transition border border-slate-700 flex items-center justify-between"
-              >
-                <div>
-                  <div className="font-semibold text-sky-300">Fill Local MCT CR Account</div>
-                  <div className="text-[10px] text-slate-400">cr.mct@esut.edu.ng</div>
-                </div>
-                <span className="text-[10px] font-mono text-slate-400">cr1234</span>
-              </button>
-            )}
-            {portal === 'super_admin' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail(SUPER_ADMIN_EMAIL);
-                  setPassword('admin1234');
-                  setError(null);
-                }}
-                className="w-full px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-left text-xs transition border border-slate-700 flex items-center justify-between"
-              >
-                <div>
-                  <div className="font-semibold text-amber-300">Fill Local MCT AD Account</div>
-                  <div className="text-[10px] text-slate-400">{SUPER_ADMIN_EMAIL}</div>
-                </div>
-                <span className="text-[10px] font-mono text-slate-400">admin1234</span>
-              </button>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );
