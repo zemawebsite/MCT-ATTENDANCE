@@ -11,7 +11,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        student: 'index.html',
+        rootRedirect: 'index.html',
+        mctAs: 'mct-as/index.html',
         mctCr: 'mct-cr/index.html',
         mctAd: 'mct-ad/index.html',
       },
@@ -22,7 +23,8 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      manifest: false, // Each web app (MCT AS, MCT CR, MCT AD) ships its own manifest
+      injectRegister: false, // Each portal registers sw.js under its own isolated scope (/mct-as/, /mct-cr/, /mct-ad/)
+      manifest: false, // Each portal ships its own isolated manifest.webmanifest
       includeAssets: [
         'icon-student-192.png',
         'icon-student-512.png',

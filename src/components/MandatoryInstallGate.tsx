@@ -1,6 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, ExternalLink, Share } from 'lucide-react';
 import type { PortalKind } from '../lib/api';
+import {
+  detectStandaloneMode,
+  hasCompletedLegacyScopeMigration,
+  isPortalMarkedInstalled,
+  markLegacyScopeMigrationDone,
+  markPortalInstalled,
+  PORTAL_SUBPATH,
+} from '../lib/pwa';
 import { AnimatedMctLogo } from './AnimatedMctLogo';
 import { PORTAL_WAVE_THEMES } from './MorphingWaveHeader';
 
@@ -12,16 +20,6 @@ interface BeforeInstallPromptEvent extends Event {
 interface MandatoryInstallGateProps {
   portal: PortalKind;
   children: React.ReactNode;
-}
-
-function detectStandalone(): boolean {
-  if (typeof window === 'undefined') return false;
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.matchMedia('(display-mode: fullscreen)').matches ||
-    window.matchMedia('(display-mode: minimal-ui)').matches ||
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
 }
 
 function detectIOS(): boolean {
@@ -38,44 +36,55 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
   portal,
   children,
 }) => {
-  const [isStandalone, setIsStandalone] = useState<boolean>(() => detectStandalone());
+  const [isStandalone, setIsStandalone] = useState<boolean>(() => detectStandaloneMode());
+  const [portalInstalled, setPortalInstalled] = useState<boolean>(() =>
+    isPortalMarkedInstalled(portal)
+  );
+  const [verifyingExistingInstall, setVerifyingExistingInstall] = useState<boolean>(() =>
+    !detectStandaloneMode() && isPortalMarkedInstalled(portal)
+  );
   const [launchedAfterInstall, setLaunchedAfterInstall] = useState<boolean>(false);
   const [openingApp, setOpeningApp] = useState<boolean>(false);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installing, setInstalling] = useState(false);
-  const [fallbackNotice, setFallbackNotice] = useState<'ios' | 'inapp' | 'already' | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<'ios' | 'inapp' | 'menu' | null>(null);
 
   const deferredRef = useRef<BeforeInstallPromptEvent | null>(null);
   const isIOS = detectIOS();
   const isInApp = detectInAppBrowser();
   const theme = PORTAL_WAVE_THEMES[portal];
 
+  // Record this specific portal as installed whenever launched in standalone mode
+  useEffect(() => {
+    if (isStandalone) {
+      markPortalInstalled(portal, true);
+      setPortalInstalled(true);
+    }
+  }, [isStandalone, portal]);
+
   const completeInstallAndOpen = useCallback(() => {
     setDeferredPrompt(null);
     deferredRef.current = null;
+    markPortalInstalled(portal, true);
+    setPortalInstalled(true);
     setOpeningApp(true);
-    try {
-      localStorage.setItem(`mct_installed_${portal}`, 'true');
-    } catch {
-      // Ignore storage quota errors
-    }
 
     window.setTimeout(() => {
       try {
-        if (!detectStandalone()) {
+        if (!detectStandaloneMode()) {
           window.open(window.location.href, '_self');
         }
       } catch {
-        // Ignore popup/navigation blocks
+        // Ignore navigation blocks
       }
       setLaunchedAfterInstall(true);
       setOpeningApp(false);
-    }, 1100);
+    }, 950);
   }, [portal]);
 
   useEffect(() => {
     const mq = window.matchMedia('(display-mode: standalone)');
-    const onDisplayChange = () => setIsStandalone(detectStandalone());
+    const onDisplayChange = () => setIsStandalone(detectStandaloneMode());
     mq.addEventListener?.('change', onDisplayChange);
 
     const onBeforeInstall = (e: Event) => {
@@ -84,6 +93,12 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
       deferredRef.current = promptEvt;
       setDeferredPrompt(promptEvt);
       setFallbackNotice(null);
+      markLegacyScopeMigrationDone();
+
+      // Browser fired beforeinstallprompt for THIS portal's manifest -> this specific portal is NOT installed yet
+      markPortalInstalled(portal, false);
+      setPortalInstalled(false);
+      setVerifyingExistingInstall(false);
 
       const ua = (navigator as Navigator & { userActivation?: { isActive?: boolean } })
         .userActivation;
@@ -106,15 +121,52 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onAppInstalled);
+
+    // Smart check:
+    // 1) If THIS portal was previously installed on this device and beforeinstallprompt doesn't fire within 450ms,
+    //    unlock immediately so we never ask them to install this same portal twice.
+    // 2) If on MCT CR or MCT AD, THIS portal is NOT installed, and an old pre-v4 root MCT AS scope is blocking
+    //    beforeinstallprompt, perform a 1-time silent scope-shrink hop so MCT CR / MCT AD can install independently.
+    const checkTimer = window.setTimeout(() => {
+      setVerifyingExistingInstall(false);
+
+      if (
+        !detectStandaloneMode() &&
+        !deferredRef.current &&
+        !isPortalMarkedInstalled(portal) &&
+        (portal === 'cr' || portal === 'super_admin') &&
+        !isIOS &&
+        !isInApp &&
+        !hasCompletedLegacyScopeMigration()
+      ) {
+        markLegacyScopeMigrationDone();
+        const sub = PORTAL_SUBPATH[portal];
+        window.location.replace(`../?return_to=${sub}`);
+      }
+    }, 650);
+
     return () => {
+      window.clearTimeout(checkTimer);
       mq.removeEventListener?.('change', onDisplayChange);
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onAppInstalled);
     };
-  }, [completeInstallAndOpen]);
+  }, [completeInstallAndOpen, isIOS, isInApp, portal]);
 
-  if (isStandalone || launchedAfterInstall) {
+  // Unlock straight into the portal if:
+  // - Running inside its standalone app window, OR
+  // - Just finished installing, OR
+  // - THIS specific portal is already installed on this device (and browser confirmed by not firing beforeinstallprompt)
+  if (
+    isStandalone ||
+    launchedAfterInstall ||
+    (portalInstalled && !verifyingExistingInstall && !deferredPrompt)
+  ) {
     return <>{children}</>;
+  }
+
+  if (verifyingExistingInstall) {
+    return <div className="min-h-[100dvh] w-full bg-[#030712]" />;
   }
 
   const handleInstallClick = async () => {
@@ -123,7 +175,7 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
       let promptEvt = deferredRef.current || deferredPrompt;
 
       if (!promptEvt && !isIOS && !isInApp) {
-        await new Promise((r) => window.setTimeout(r, 350));
+        await new Promise((r) => window.setTimeout(r, 400));
         promptEvt = deferredRef.current;
       }
 
@@ -141,7 +193,7 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
       } else if (isIOS) {
         setFallbackNotice('ios');
       } else {
-        setFallbackNotice('already');
+        setFallbackNotice('menu');
       }
     } finally {
       setInstalling(false);
@@ -159,7 +211,7 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
         backgroundImage: `radial-gradient(circle at 50% 45%, ${theme.splashAura} 0%, rgba(3, 7, 18, 0) 65%)`,
       }}
     >
-      {/* Single Centered Dimmed-Dark Install Pop-Up Card (Zero duplicate background layers!) */}
+      {/* Single Centered Dimmed-Dark Install Pop-Up Card */}
       <div className="w-full max-w-xs sm:max-w-sm rounded-3xl bg-slate-900/95 text-white p-7 shadow-2xl border border-white/10 text-center space-y-6 animate-step-forward">
         {openingApp ? (
           <div className="py-5 space-y-3">
@@ -186,21 +238,22 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
             {fallbackNotice === 'inapp' && (
               <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-200 flex items-center justify-center gap-2">
                 <ExternalLink className="w-4 h-4 shrink-0 text-amber-400" />
-                <span>Open this link in Chrome or Safari to install.</span>
+                <span>Open this link in Chrome or Safari to install {theme.code}.</span>
               </div>
             )}
 
             {fallbackNotice === 'ios' && (
               <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-3 text-xs text-slate-300">
                 Tap <Share className="w-3.5 h-3.5 inline text-sky-400 mx-0.5" />{' '}
-                <strong>Share</strong> → <strong>Add to Home Screen</strong>.
+                <strong>Share</strong> → <strong>Add to Home Screen</strong> to install{' '}
+                <strong>{theme.code}</strong>.
               </div>
             )}
 
-            {fallbackNotice === 'already' && (
-              <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-3 text-xs text-slate-300">
-                <strong>{theme.code}</strong> is already installed — click{' '}
-                <strong>Open in app</strong> in your address bar or open it from your home screen.
+            {fallbackNotice === 'menu' && (
+              <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-3 text-xs text-slate-300 leading-relaxed">
+                Tap browser menu <strong>⋮ → Install app</strong> to add{' '}
+                <strong>{theme.code}</strong> as its own app icon.
               </div>
             )}
 
@@ -211,7 +264,7 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
               className={`w-full py-3.5 rounded-full text-white font-bold text-sm tracking-wide transition active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer ${theme.pillBtn} ${theme.pillShadow}`}
             >
               <Download className="w-4 h-4" />
-              {installing ? 'Installing...' : 'Install'}
+              {installing ? `Installing ${theme.code}...` : `Install ${theme.code}`}
             </button>
           </>
         )}

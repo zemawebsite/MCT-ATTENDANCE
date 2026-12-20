@@ -52,6 +52,11 @@ import {
   type AppState,
   type PortalKind,
 } from '../lib/api';
+import {
+  detectStandaloneMode,
+  isPortalMarkedInstalled,
+  markPortalInstalled,
+} from '../lib/pwa';
 import type { Lecture, UserProfile, WhitelistStudent } from '../types';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -93,27 +98,19 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   );
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return (
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as Navigator & { standalone?: boolean }).standalone === true ||
-      localStorage.getItem(`mct_installed_${isSuperAdmin ? 'ad' : 'cr'}`) === 'true'
-    );
+    return detectStandaloneMode() || isPortalMarkedInstalled(portal);
   });
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
       e.preventDefault();
       setInstallPrompt(e as BeforeInstallPromptEvent);
+      setIsInstalled(false);
     };
     const onInstalled = () => {
       setInstallPrompt(null);
       setIsInstalled(true);
-      try {
-        localStorage.setItem(`mct_installed_${isSuperAdmin ? 'ad' : 'cr'}`, 'true');
-      } catch {
-        // Ignore
-      }
+      markPortalInstalled(portal, true);
     };
     window.addEventListener('beforeinstallprompt', onPrompt);
     window.addEventListener('appinstalled', onInstalled);
@@ -215,20 +212,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       if (choice.outcome === 'accepted') {
         setInstallPrompt(null);
         setIsInstalled(true);
-        try {
-          localStorage.setItem(`mct_installed_${isSuperAdmin ? 'ad' : 'cr'}`, 'true');
-        } catch {
-          // Ignore
-        }
+        markPortalInstalled(portal, true);
         notify(`${appShortName} installed successfully!`);
       }
     } else {
-      setIsInstalled(true);
-      try {
-        localStorage.setItem(`mct_installed_${isSuperAdmin ? 'ad' : 'cr'}`, 'true');
-      } catch {
-        // Ignore
-      }
       notify(`Use your browser menu → "Add to Home Screen / Install ${appShortName}"`);
     }
   };
