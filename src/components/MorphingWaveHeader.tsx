@@ -22,6 +22,8 @@ export interface PortalWaveTheme {
   gradStart: string;
   gradMid: string;
   gradEnd: string;
+  splashAura: string;
+  splashProgressFill: string;
   waveTintA: string;
   waveTintB: string;
   pillBtn: string;
@@ -32,10 +34,13 @@ export interface PortalWaveTheme {
   accentSoftBorder: string;
   petalBg: string;
   badgeFill: string;
-  splashGlow: string;
   desktopPanelBg: string;
 }
 
+/**
+ * Dimmed header & backdrop palette so foreground animated logo elements
+ * (dot, tick, sweeping circle, letters, and badge build-up) never fight with solid bright colors.
+ */
 export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
   student: {
     code: 'MCT AS',
@@ -43,9 +48,11 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     department: 'Mechatronics Engineering (MCT)',
     iconSrc: `${import.meta.env.BASE_URL}icon-student-192.png?v=3`,
     Icon: Cpu,
-    gradStart: '#042f2e',
-    gradMid: '#065f46',
-    gradEnd: '#059669',
+    gradStart: '#031c15',
+    gradMid: '#064e3b',
+    gradEnd: '#047857',
+    splashAura: 'rgba(16, 185, 129, 0.16)',
+    splashProgressFill: '#34d399',
     waveTintA: 'rgba(52, 211, 153, 0.24)',
     waveTintB: 'rgba(167, 243, 208, 0.18)',
     pillBtn:
@@ -57,8 +64,7 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     accentSoftBorder: 'border-emerald-200',
     petalBg: 'linear-gradient(180deg, #34d399 0%, #059669 100%)',
     badgeFill: '#059669',
-    splashGlow: 'rgba(16, 185, 129, 0.18)',
-    desktopPanelBg: 'from-slate-950 via-slate-900 to-emerald-950',
+    desktopPanelBg: 'from-slate-950 via-emerald-950 to-emerald-900',
   },
   cr: {
     code: 'MCT CR',
@@ -66,9 +72,11 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     department: 'Mechatronics Engineering (MCT)',
     iconSrc: `${import.meta.env.BASE_URL}icon-mct-cr-192.png?v=3`,
     Icon: ClipboardList,
-    gradStart: '#082f49',
-    gradMid: '#075985',
-    gradEnd: '#0284c7',
+    gradStart: '#041626',
+    gradMid: '#0c4a6e',
+    gradEnd: '#0369a1',
+    splashAura: 'rgba(56, 189, 248, 0.16)',
+    splashProgressFill: '#38bdf8',
     waveTintA: 'rgba(56, 189, 248, 0.24)',
     waveTintB: 'rgba(186, 230, 253, 0.18)',
     pillBtn:
@@ -80,8 +88,7 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     accentSoftBorder: 'border-sky-200',
     petalBg: 'linear-gradient(180deg, #38bdf8 0%, #0284c7 100%)',
     badgeFill: '#0284c7',
-    splashGlow: 'rgba(14, 165, 233, 0.18)',
-    desktopPanelBg: 'from-slate-950 via-slate-900 to-sky-950',
+    desktopPanelBg: 'from-slate-950 via-sky-950 to-sky-900',
   },
   super_admin: {
     code: 'MCT AD',
@@ -89,9 +96,11 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     department: 'Mechatronics Engineering (MCT)',
     iconSrc: `${import.meta.env.BASE_URL}icon-mct-ad-192.png?v=3`,
     Icon: Shield,
-    gradStart: '#451a03',
-    gradMid: '#78350f',
-    gradEnd: '#b45309',
+    gradStart: '#1c0c02',
+    gradMid: '#5c2406',
+    gradEnd: '#9a3412',
+    splashAura: 'rgba(245, 158, 11, 0.16)',
+    splashProgressFill: '#fbbf24',
     waveTintA: 'rgba(251, 191, 36, 0.24)',
     waveTintB: 'rgba(254, 243, 199, 0.18)',
     pillBtn:
@@ -103,15 +112,10 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     accentSoftBorder: 'border-amber-200',
     petalBg: 'linear-gradient(180deg, #fbbf24 0%, #d97706 100%)',
     badgeFill: '#d97706',
-    splashGlow: 'rgba(245, 158, 11, 0.18)',
-    desktopPanelBg: 'from-slate-950 via-slate-900 to-amber-950',
+    desktopPanelBg: 'from-slate-950 via-amber-950 to-orange-950',
   },
 };
 
-/**
- * 9 control Y-coordinates across 3 layered Bezier waves (viewBox 0 0 1000 220):
- * [backY0, backC1, backC2, backY1, midY0, midC1, midC2, midY1, frontC1, frontC2, frontY0, frontY1]
- */
 const WAVE_PRESETS: Record<WaveVariant, { heightPx: number; pts: number[] }> = {
   login: {
     heightPx: 236,
@@ -228,22 +232,12 @@ export const MorphingWaveHeader: React.FC<MorphingWaveHeaderProps> = ({
         background: `linear-gradient(135deg, ${theme.gradStart} 0%, ${theme.gradMid} 58%, ${theme.gradEnd} 100%)`,
       }}
     >
-      {/* Subtle decorative light orbs inside gradient header */}
-      <div
-        className="pointer-events-none absolute -top-12 -right-12 w-44 h-44 rounded-full blur-2xl opacity-30"
-        style={{ background: '#ffffff' }}
-      />
-      <div
-        className="pointer-events-none absolute top-10 -left-10 w-32 h-32 rounded-full blur-2xl opacity-20"
-        style={{ background: '#ffffff' }}
-      />
-
       {/* Top Brand Bar + Animated Headline */}
       <div className="relative z-10 px-6 pt-5 sm:px-8 sm:pt-6 flex flex-col justify-between">
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2.5">
-            <div className="p-0.5 rounded-[14px] bg-slate-950/55 border border-white/15 shadow-md">
-              <AnimatedMctLogo portal={portal} className="w-10 h-10" />
+            <div className="p-1 rounded-xl bg-slate-950/45 border border-white/10 shadow-sm">
+              <AnimatedMctLogo portal={portal} className="w-9 h-9" />
             </div>
             <div className="leading-tight">
               <span className="block text-xs font-extrabold tracking-wider uppercase text-white">
@@ -258,7 +252,7 @@ export const MorphingWaveHeader: React.FC<MorphingWaveHeaderProps> = ({
           {rightBadge}
         </div>
 
-        <div key={headline} className="mt-4 animate-step-forward">
+        <div key={headline} className="mt-3.5 animate-step-forward">
           <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white drop-shadow-xs">
             {headline}
           </h1>
@@ -277,8 +271,8 @@ export const MorphingWaveHeader: React.FC<MorphingWaveHeaderProps> = ({
       >
         <defs>
           <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.18)" />
-            <stop offset="100%" stopColor="rgba(255,255,255,0.38)" />
+            <stop offset="0%" stopColor="rgba(255,255,255,0.14)" />
+            <stop offset="100%" stopColor="rgba(255,255,255,0.32)" />
           </linearGradient>
         </defs>
         <path d={paths.back} fill={theme.waveTintA} />
@@ -296,10 +290,11 @@ interface SplashRevealProps {
 }
 
 /**
- * Video 1 Splash Choreography:
- * 1) Centered logo emblem scales in smoothly on rich portal gradient
- * 2) Logo glides left while brand title ("MCT AS" / "MCT CR" / "MCT AD") expands beside it
- * 3) Curtain lifts smoothly once ready (and session bootstrap finishes)
+ * High-Contrast Dimmed Splash Screen:
+ * - Deep dimmed midnight canvas (#030712) with a subtle 16% ambient radial tint so the
+ *   5-stage logo intra-animation (dot bounce -> tick -> circle -> letters -> badge background)
+ *   stands out clearly without colors fighting each other.
+ * - Mounted exclusively before the next screen so two screens never overlap or scatter.
  */
 export const SplashReveal: React.FC<SplashRevealProps> = ({
   portal,
@@ -308,12 +303,12 @@ export const SplashReveal: React.FC<SplashRevealProps> = ({
 }) => {
   const theme = PORTAL_WAVE_THEMES[portal];
   const [expanded, setExpanded] = useState(false);
-  const [exiting, setExiting] = useState(false);
+  const [fadingContent, setFadingContent] = useState(false);
   const [minElapsed, setMinElapsed] = useState(false);
 
   useEffect(() => {
     const tExpand = window.setTimeout(() => setExpanded(true), 1820);
-    const tMin = window.setTimeout(() => setMinElapsed(true), 2480);
+    const tMin = window.setTimeout(() => setMinElapsed(true), 2550);
     return () => {
       window.clearTimeout(tExpand);
       window.clearTimeout(tMin);
@@ -322,56 +317,47 @@ export const SplashReveal: React.FC<SplashRevealProps> = ({
 
   useEffect(() => {
     if (!minElapsed || holdOpen) return;
-    setExiting(true);
-    const tDone = window.setTimeout(() => onFinished(), 380);
+    setFadingContent(true);
+    const tDone = window.setTimeout(() => onFinished(), 260);
     return () => window.clearTimeout(tDone);
   }, [minElapsed, holdOpen, onFinished]);
 
   return (
     <div
-      onClick={() => {
-        if (!holdOpen) {
-          setExiting(true);
-          window.setTimeout(() => onFinished(), 220);
-        }
-      }}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center px-6 select-none transition-all duration-400 ease-out ${
-        exiting ? 'opacity-0 scale-[1.04] pointer-events-none' : 'opacity-100 scale-100'
-      }`}
+      className="fixed inset-0 z-50 bg-[#030712] flex flex-col items-center justify-center px-6 select-none overflow-hidden"
       style={{
-        background: `radial-gradient(circle at 50% 45%, ${theme.splashGlow} 0%, #060b16 55%, #020617 100%)`,
+        backgroundColor: '#030712',
+        backgroundImage: `radial-gradient(circle at 50% 46%, ${theme.splashAura} 0%, rgba(3, 7, 18, 0) 62%)`,
       }}
     >
-      {/* Soft Dimmed Ambient Halo (never blocks or clashes with the bright logo elements) */}
-      <div className="relative flex items-center justify-center">
-        <div
-          className="absolute w-56 h-56 rounded-full blur-3xl animate-splash-glow pointer-events-none"
-          style={{ background: theme.splashGlow }}
-        />
-
-        {/* Centered 5-Stage Animated Vector Mark -> Slides Left as Title Expands */}
+      <div
+        className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
+          fadingContent ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
+        }`}
+      >
+        {/* Centered 5-Stage Animated Vector Mark -> Slides Left as Brand Title Expands */}
         <div className="relative z-10 flex items-center justify-center">
           <div className="shrink-0">
             <AnimatedMctLogo
               portal={portal}
-              className="w-24 h-24 sm:w-28 sm:h-28"
+              className="w-28 h-28 sm:w-32 sm:h-32"
               replayOnClick={false}
             />
           </div>
 
           <div
             className={`overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              expanded ? 'max-w-[260px] sm:max-w-[300px] opacity-100 ml-4' : 'max-w-0 opacity-0 ml-0'
+              expanded ? 'max-w-[260px] sm:max-w-[300px] opacity-100 ml-5' : 'max-w-0 opacity-0 ml-0'
             }`}
           >
             <div className="whitespace-nowrap pr-1">
-              <div className="text-3xl sm:text-4xl font-black tracking-tight text-white drop-shadow-sm">
+              <div className="text-3xl sm:text-4xl font-black tracking-tight text-white">
                 {theme.code}
               </div>
-              <div className="text-xs sm:text-sm font-semibold text-white/90 tracking-wide">
+              <div className="text-xs sm:text-sm font-semibold text-slate-300 tracking-wide">
                 {theme.name}
               </div>
-              <div className="text-[11px] text-white/75 font-medium mt-0.5">
+              <div className="text-[11px] text-slate-400 font-medium mt-0.5">
                 {theme.department}
               </div>
             </div>
@@ -380,12 +366,18 @@ export const SplashReveal: React.FC<SplashRevealProps> = ({
       </div>
 
       {/* Subtle bottom progress indicator */}
-      <div className="absolute bottom-10 flex flex-col items-center gap-2">
-        <div className="w-28 h-1 rounded-full bg-white/15 overflow-hidden">
+      <div
+        className={`absolute bottom-10 flex flex-col items-center transition-opacity duration-200 ${
+          fadingContent ? 'opacity-0' : 'opacity-100'
+        }`}
+      >
+        <div className="w-28 h-1 rounded-full bg-white/10 overflow-hidden">
           <div
-            className={`h-full rounded-full transition-all duration-1000 ease-out ${
-              expanded ? 'w-full' : 'w-1/4'
-            } ${theme.underlineBar}`}
+            className="h-full rounded-full transition-all duration-1000 ease-out"
+            style={{
+              width: expanded ? '100%' : '28%',
+              backgroundColor: theme.splashProgressFill,
+            }}
           />
         </div>
       </div>
