@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, ExternalLink, Share, ShieldCheck, WifiOff } from 'lucide-react';
 import type { PortalKind } from '../lib/api';
+import { AnimatedMctLogo } from './AnimatedMctLogo';
 import { MorphingWaveHeader, PORTAL_WAVE_THEMES } from './MorphingWaveHeader';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -170,11 +171,7 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
         >
           <div className="pointer-events-none absolute -top-16 -right-16 w-56 h-56 rounded-full bg-white/10 blur-2xl" />
           <div className="relative z-10 space-y-6">
-            <img
-              src={theme.iconSrc}
-              alt={theme.code}
-              className="w-20 h-20 rounded-[22px] shadow-2xl border-2 border-white/25"
-            />
+            <AnimatedMctLogo portal={portal} className="w-20 h-20" />
             <div className="space-y-2">
               <span className="inline-block text-[11px] font-mono font-bold uppercase tracking-widest px-3 py-0.5 rounded-full bg-white/15 border border-white/20">
                 {theme.code}
@@ -228,11 +225,13 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
           ) : (
             <>
               <div className="space-y-3">
-                <img
-                  src={theme.iconSrc}
-                  alt={theme.code}
-                  className="w-20 h-20 rounded-[22px] mx-auto shadow-xl border border-slate-200/80"
-                />
+                <div className="flex justify-center">
+                  <AnimatedMctLogo
+                    portal={portal}
+                    className="w-24 h-24"
+                    onLightSurface={true}
+                  />
+                </div>
                 <div>
                   <h3 className="text-xl font-extrabold tracking-tight text-slate-900">
                     Install {theme.code}

@@ -29,6 +29,7 @@ import {
 } from '../lib/api';
 import { getDeviceFingerprint, type DeviceFingerprintResult } from '../lib/fingerprint';
 import type { UserProfile } from '../types';
+import { AnimatedMctLogo } from './AnimatedMctLogo';
 import { MorphingOtpVerifier } from './MorphingOtpVerifier';
 import {
   MorphingWaveHeader,
@@ -45,7 +46,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
   const theme = PORTAL_WAVE_THEMES[portal];
   const isStudentPortal = portal === 'student';
 
-  const [mode, setMode] = useState<'login' | 'signup' | 'policy' | 'verify' | 'forgot'>('login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'policy' | 'verify' | 'forgot'>(() => {
+    if (!isStudentPortal) return 'login';
+    try {
+      return localStorage.getItem('mct_student_registered') === 'true' ? 'login' : 'signup';
+    } catch {
+      return 'signup';
+    }
+  });
   const [forgotStep, setForgotStep] = useState<1 | 2 | 3>(1);
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotNewPass, setForgotNewPass] = useState('');
@@ -131,6 +139,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
       if (!res.ok || !res.user) {
         setError(res.error || 'Unable to sign in.');
         return;
+      }
+      if (portal === 'student') {
+        try {
+          localStorage.setItem('mct_student_registered', 'true');
+        } catch {
+          // Ignore storage errors
+        }
       }
       onAuthenticated(res.user);
     } catch {
@@ -255,6 +270,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
 
   const handleVerifiedSignupComplete = useCallback(() => {
     if (verifiedUserRef.current) {
+      try {
+        localStorage.setItem('mct_student_registered', 'true');
+      } catch {
+        // Ignore storage errors
+      }
       onAuthenticated(verifiedUserRef.current);
     }
   }, [onAuthenticated]);
@@ -409,11 +429,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
 
           <div className="relative z-10 space-y-6">
             <div className="inline-flex items-center gap-3">
-              <img
-                src={theme.iconSrc}
-                alt={theme.code}
-                className="w-14 h-14 rounded-2xl shadow-xl border border-white/25"
-              />
+              <AnimatedMctLogo portal={portal} className="w-16 h-16" />
               <div>
                 <span className="inline-block text-[11px] font-mono font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20">
                   {theme.code}
@@ -492,20 +508,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
           {/* Clean White Bottom Sheet */}
           <div className="flex-1 px-6 sm:px-8 pt-2 pb-8 flex flex-col justify-between">
             <div className="space-y-5">
-              {/* Sign In / Sign Up Pill Switcher (Triggers smooth wave morph!) */}
+              {/* Sign Up / Sign In Pill Switcher (Student portal starts on Sign Up first!) */}
               {isStudentPortal && mode !== 'verify' && mode !== 'policy' && mode !== 'forgot' && (
                 <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-slate-100 border border-slate-200/80">
-                  <button
-                    type="button"
-                    onClick={() => switchMode('login')}
-                    className={`py-2 text-xs sm:text-sm font-bold rounded-full transition-all duration-300 cursor-pointer ${
-                      mode === 'login'
-                        ? `text-white shadow-sm ${theme.pillBtn}`
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    Sign In
-                  </button>
                   <button
                     type="button"
                     onClick={() => switchMode('signup')}
@@ -516,6 +521,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                     }`}
                   >
                     Sign Up
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className={`py-2 text-xs sm:text-sm font-bold rounded-full transition-all duration-300 cursor-pointer ${
+                      mode === 'login'
+                        ? `text-white shadow-sm ${theme.pillBtn}`
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Sign In
                   </button>
                 </div>
               )}
@@ -845,6 +861,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                       )}
                     </button>
                   </div>
+
+                  {signupStep === 1 && (
+                    <p className="text-center text-xs text-slate-500 pt-1">
+                      Already have an account?{' '}
+                      <button
+                        type="button"
+                        onClick={() => switchMode('login')}
+                        className={`font-bold hover:underline cursor-pointer ${theme.accentText}`}
+                      >
+                        Sign In
+                      </button>
+                    </p>
+                  )}
                 </form>
               )}
 

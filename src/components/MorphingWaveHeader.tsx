@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ClipboardList, Cpu, Shield } from 'lucide-react';
 import type { PortalKind } from '../lib/api';
+import { AnimatedMctLogo } from './AnimatedMctLogo';
 
 export type WaveVariant =
   | 'login'
@@ -168,7 +169,6 @@ export const MorphingWaveHeader: React.FC<MorphingWaveHeaderProps> = ({
   rightBadge,
 }) => {
   const theme = PORTAL_WAVE_THEMES[portal];
-  const BrandIcon = theme.Icon;
   const target = WAVE_PRESETS[variant];
 
   const [pts, setPts] = useState<number[]>(() => target.pts);
@@ -237,10 +237,8 @@ export const MorphingWaveHeader: React.FC<MorphingWaveHeaderProps> = ({
       {/* Top Brand Bar + Animated Headline */}
       <div className="relative z-10 px-6 pt-5 sm:px-8 sm:pt-6 flex flex-col justify-between">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-white/18 backdrop-blur-md border border-white/25 flex items-center justify-center shadow-sm">
-              <BrandIcon className="w-5 h-5 text-white" />
-            </div>
+          <div className="inline-flex items-center gap-2.5">
+            <AnimatedMctLogo portal={portal} className="w-10 h-10" />
             <div className="leading-tight">
               <span className="block text-xs font-extrabold tracking-wider uppercase text-white">
                 {theme.code}
@@ -308,8 +306,8 @@ export const SplashReveal: React.FC<SplashRevealProps> = ({
   const [minElapsed, setMinElapsed] = useState(false);
 
   useEffect(() => {
-    const tExpand = window.setTimeout(() => setExpanded(true), 460);
-    const tMin = window.setTimeout(() => setMinElapsed(true), 1320);
+    const tExpand = window.setTimeout(() => setExpanded(true), 1820);
+    const tMin = window.setTimeout(() => setMinElapsed(true), 2480);
     return () => {
       window.clearTimeout(tExpand);
       window.clearTimeout(tMin);
@@ -342,13 +340,13 @@ export const SplashReveal: React.FC<SplashRevealProps> = ({
       <div className="relative flex items-center justify-center">
         <div className="absolute w-44 h-44 rounded-full bg-white/20 blur-3xl animate-splash-glow pointer-events-none" />
 
-        {/* Centered Mark -> Slides Left as Title Expands */}
+        {/* Centered 5-Stage Animated Vector Mark -> Slides Left as Title Expands */}
         <div className="relative z-10 flex items-center justify-center">
-          <div className="animate-splash-mark shrink-0">
-            <img
-              src={theme.iconSrc}
-              alt={theme.code}
-              className="w-20 h-20 sm:w-24 sm:h-24 rounded-[22px] shadow-2xl border-2 border-white/30 bg-white/10"
+          <div className="shrink-0">
+            <AnimatedMctLogo
+              portal={portal}
+              className="w-24 h-24 sm:w-28 sm:h-28"
+              replayOnClick={false}
             />
           </div>
 
