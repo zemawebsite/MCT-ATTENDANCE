@@ -1345,29 +1345,41 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               )}
             </div>
 
-            {/* Bound Student Devices & Emergency Unbind */}
+            {/* Bound Devices & Emergency Unbind (CR sees students; Super Admin sees CR + students) */}
             <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-emerald-400" />
-                Authenticated Student Devices & Emergency Reset
+                {isSuperAdmin
+                  ? 'Authenticated Course Rep & Student Devices'
+                  : 'Authenticated Student Devices & Emergency Reset'}
               </h2>
               <div className="space-y-2.5">
                 {state.users
-                  .filter((u) => u.role === 'student')
+                  .filter((u) =>
+                    isSuperAdmin ? u.role === 'cr' || u.role === 'student' : u.role === 'student'
+                  )
                   .map((stu) => {
                     const lock = isUserLockedOut(stu);
+                    const isCrRow = stu.role === 'cr';
                     return (
                       <div
                         key={stu.id}
                         className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-start justify-between gap-2 text-xs"
                       >
                         <div className="space-y-0.5 min-w-0">
-                          <div className="font-semibold text-white truncate">{stu.full_name}</div>
+                          <div className="font-semibold text-white truncate flex items-center gap-2">
+                            <span className="truncate">{stu.full_name}</span>
+                            {isCrRow && (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[10px] font-mono uppercase shrink-0">
+                                Course Rep
+                              </span>
+                            )}
+                          </div>
                           <div className="text-slate-300 font-mono text-[11px] truncate">
-                            {stu.reg_no} • {stu.email}
+                            {isCrRow ? 'MCT CR' : stu.reg_no} • {stu.email}
                           </div>
                           <div className="text-emerald-400 text-[11px]">
-                            Device: <strong>{stu.device_label || 'Not bound yet'}</strong>
+                            Device: <strong>{stu.device_label || 'Not bound yet (locks on 1st login)'}</strong>
                           </div>
                           {stu.device_fingerprint && (
                             <div className="text-slate-400 font-mono text-[10px] truncate">
@@ -1391,9 +1403,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       </div>
                     );
                   })}
-                {state.users.filter((u) => u.role === 'student').length === 0 && (
+                {state.users.filter((u) =>
+                  isSuperAdmin ? u.role === 'cr' || u.role === 'student' : u.role === 'student'
+                ).length === 0 && (
                   <p className="text-xs text-slate-500 py-6 text-center">
-                    No student devices authenticated yet.
+                    No devices authenticated yet.
                   </p>
                 )}
               </div>
@@ -1444,9 +1458,25 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                         <div className="text-[11px] text-slate-400 truncate">
                           {u.email} • <span className="uppercase text-emerald-400">{u.role}</span>
                         </div>
+                        <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                          {u.role === 'super_admin'
+                            ? 'Multi-Device Enabled (Admin Only)'
+                            : u.device_fingerprint
+                            ? `Locked to: ${u.device_label || 'Bound Phone'} (DEV-${u.device_fingerprint.slice(0, 8).toUpperCase()})`
+                            : 'Unbound (locks on next sign-in)'}
+                        </div>
                       </div>
                       {u.id !== user.id && (
                         <div className="flex items-center gap-1.5 shrink-0">
+                          {u.role !== 'super_admin' && u.device_fingerprint && (
+                            <button
+                              onClick={() => handleUnbindDevice(u)}
+                              title="Reset Bound Phone"
+                              className="p-1.5 rounded bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                            >
+                              <Unlock className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <select
                             value={u.role}
                             onChange={(e) =>
