@@ -32,6 +32,7 @@ export interface PortalWaveTheme {
   accentSoftBorder: string;
   petalBg: string;
   badgeFill: string;
+  splashGlow: string;
   desktopPanelBg: string;
 }
 
@@ -42,11 +43,11 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     department: 'Mechatronics Engineering (MCT)',
     iconSrc: `${import.meta.env.BASE_URL}icon-student-192.png?v=3`,
     Icon: Cpu,
-    gradStart: '#064e3b',
-    gradMid: '#059669',
-    gradEnd: '#10b981',
-    waveTintA: 'rgba(52, 211, 153, 0.28)',
-    waveTintB: 'rgba(167, 243, 208, 0.22)',
+    gradStart: '#042f2e',
+    gradMid: '#065f46',
+    gradEnd: '#059669',
+    waveTintA: 'rgba(52, 211, 153, 0.24)',
+    waveTintB: 'rgba(167, 243, 208, 0.18)',
     pillBtn:
       'bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-500 hover:from-emerald-600 hover:to-teal-400',
     pillShadow: 'shadow-lg shadow-emerald-600/25',
@@ -56,7 +57,8 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     accentSoftBorder: 'border-emerald-200',
     petalBg: 'linear-gradient(180deg, #34d399 0%, #059669 100%)',
     badgeFill: '#059669',
-    desktopPanelBg: 'from-emerald-950 via-emerald-900 to-teal-900',
+    splashGlow: 'rgba(16, 185, 129, 0.18)',
+    desktopPanelBg: 'from-slate-950 via-slate-900 to-emerald-950',
   },
   cr: {
     code: 'MCT CR',
@@ -64,11 +66,11 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     department: 'Mechatronics Engineering (MCT)',
     iconSrc: `${import.meta.env.BASE_URL}icon-mct-cr-192.png?v=3`,
     Icon: ClipboardList,
-    gradStart: '#0c4a6e',
-    gradMid: '#0284c7',
-    gradEnd: '#0ea5e9',
-    waveTintA: 'rgba(56, 189, 248, 0.30)',
-    waveTintB: 'rgba(186, 230, 253, 0.22)',
+    gradStart: '#082f49',
+    gradMid: '#075985',
+    gradEnd: '#0284c7',
+    waveTintA: 'rgba(56, 189, 248, 0.24)',
+    waveTintB: 'rgba(186, 230, 253, 0.18)',
     pillBtn:
       'bg-gradient-to-r from-sky-700 via-sky-600 to-cyan-500 hover:from-sky-600 hover:to-cyan-400',
     pillShadow: 'shadow-lg shadow-sky-600/25',
@@ -78,7 +80,8 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     accentSoftBorder: 'border-sky-200',
     petalBg: 'linear-gradient(180deg, #38bdf8 0%, #0284c7 100%)',
     badgeFill: '#0284c7',
-    desktopPanelBg: 'from-sky-950 via-sky-900 to-cyan-900',
+    splashGlow: 'rgba(14, 165, 233, 0.18)',
+    desktopPanelBg: 'from-slate-950 via-slate-900 to-sky-950',
   },
   super_admin: {
     code: 'MCT AD',
@@ -86,11 +89,11 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     department: 'Mechatronics Engineering (MCT)',
     iconSrc: `${import.meta.env.BASE_URL}icon-mct-ad-192.png?v=3`,
     Icon: Shield,
-    gradStart: '#78350f',
-    gradMid: '#d97706',
-    gradEnd: '#f59e0b',
-    waveTintA: 'rgba(251, 191, 36, 0.30)',
-    waveTintB: 'rgba(254, 243, 199, 0.22)',
+    gradStart: '#451a03',
+    gradMid: '#78350f',
+    gradEnd: '#b45309',
+    waveTintA: 'rgba(251, 191, 36, 0.24)',
+    waveTintB: 'rgba(254, 243, 199, 0.18)',
     pillBtn:
       'bg-gradient-to-r from-amber-700 via-amber-600 to-orange-500 hover:from-amber-600 hover:to-orange-400',
     pillShadow: 'shadow-lg shadow-amber-600/25',
@@ -100,7 +103,8 @@ export const PORTAL_WAVE_THEMES: Record<PortalKind, PortalWaveTheme> = {
     accentSoftBorder: 'border-amber-200',
     petalBg: 'linear-gradient(180deg, #fbbf24 0%, #d97706 100%)',
     badgeFill: '#d97706',
-    desktopPanelBg: 'from-amber-950 via-amber-900 to-orange-950',
+    splashGlow: 'rgba(245, 158, 11, 0.18)',
+    desktopPanelBg: 'from-slate-950 via-slate-900 to-amber-950',
   },
 };
 
@@ -238,7 +242,9 @@ export const MorphingWaveHeader: React.FC<MorphingWaveHeaderProps> = ({
       <div className="relative z-10 px-6 pt-5 sm:px-8 sm:pt-6 flex flex-col justify-between">
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2.5">
-            <AnimatedMctLogo portal={portal} className="w-10 h-10" />
+            <div className="p-0.5 rounded-[14px] bg-slate-950/55 border border-white/15 shadow-md">
+              <AnimatedMctLogo portal={portal} className="w-10 h-10" />
+            </div>
             <div className="leading-tight">
               <span className="block text-xs font-extrabold tracking-wider uppercase text-white">
                 {theme.code}
@@ -333,12 +339,15 @@ export const SplashReveal: React.FC<SplashRevealProps> = ({
         exiting ? 'opacity-0 scale-[1.04] pointer-events-none' : 'opacity-100 scale-100'
       }`}
       style={{
-        background: `linear-gradient(145deg, ${theme.gradStart} 0%, ${theme.gradMid} 52%, ${theme.gradEnd} 100%)`,
+        background: `radial-gradient(circle at 50% 45%, ${theme.splashGlow} 0%, #060b16 55%, #020617 100%)`,
       }}
     >
-      {/* Ambient Radial Halo */}
+      {/* Soft Dimmed Ambient Halo (never blocks or clashes with the bright logo elements) */}
       <div className="relative flex items-center justify-center">
-        <div className="absolute w-44 h-44 rounded-full bg-white/20 blur-3xl animate-splash-glow pointer-events-none" />
+        <div
+          className="absolute w-56 h-56 rounded-full blur-3xl animate-splash-glow pointer-events-none"
+          style={{ background: theme.splashGlow }}
+        />
 
         {/* Centered 5-Stage Animated Vector Mark -> Slides Left as Title Expands */}
         <div className="relative z-10 flex items-center justify-center">
@@ -372,11 +381,11 @@ export const SplashReveal: React.FC<SplashRevealProps> = ({
 
       {/* Subtle bottom progress indicator */}
       <div className="absolute bottom-10 flex flex-col items-center gap-2">
-        <div className="w-28 h-1 rounded-full bg-white/20 overflow-hidden">
+        <div className="w-28 h-1 rounded-full bg-white/15 overflow-hidden">
           <div
-            className={`h-full rounded-full bg-white transition-all duration-1000 ease-out ${
+            className={`h-full rounded-full transition-all duration-1000 ease-out ${
               expanded ? 'w-full' : 'w-1/4'
-            }`}
+            } ${theme.underlineBar}`}
           />
         </div>
       </div>
