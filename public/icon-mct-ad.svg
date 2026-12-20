@@ -5,12 +5,12 @@
       <stop offset="100%" stop-color="#451a03"/>
     </linearGradient>
     <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="0%" stop-color="#fbbf24"/>
       <stop offset="100%" stop-color="#f97316"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <path d="M256 96l104 42v82c0 68-44 126-104 148-60-22-104-80-104-148v-82l104-42z" fill="none" stroke="url(#accent)" stroke-width="22" stroke-linejoin="round"/>
-  <path d="M220 220l26 26 52-54" fill="none" stroke="#f59e0b" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="256" y="424" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="72" fill="#f8fafc" letter-spacing="5">MCT AD</text>
+  <circle cx="256" cy="204" r="102" fill="none" stroke="url(#accent)" stroke-width="24"/>
+  <path d="M208 206l32 32 66-68" fill="none" stroke="#f59e0b" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="256" y="404" text-anchor="middle" font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-weight="800" font-size="74" fill="#f8fafc" letter-spacing="4">MCT AD</text>
 </svg>

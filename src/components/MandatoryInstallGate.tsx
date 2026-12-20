@@ -1,13 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  Download,
-  ExternalLink,
-  Share,
-  ShieldCheck,
-  Smartphone,
-  WifiOff,
-} from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Download, ExternalLink, Share, ShieldCheck, WifiOff } from 'lucide-react';
 import type { PortalKind } from '../lib/api';
 import { MorphingWaveHeader, PORTAL_WAVE_THEMES } from './MorphingWaveHeader';
 
@@ -46,13 +38,40 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
   children,
 }) => {
   const [isStandalone, setIsStandalone] = useState<boolean>(() => detectStandalone());
-  const [justInstalled, setJustInstalled] = useState<boolean>(false);
+  const [launchedAfterInstall, setLaunchedAfterInstall] = useState<boolean>(false);
+  const [openingApp, setOpeningApp] = useState<boolean>(false);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installing, setInstalling] = useState(false);
+  const [fallbackNotice, setFallbackNotice] = useState<'ios' | 'inapp' | 'already' | null>(null);
 
+  const deferredRef = useRef<BeforeInstallPromptEvent | null>(null);
   const isIOS = detectIOS();
   const isInApp = detectInAppBrowser();
   const theme = PORTAL_WAVE_THEMES[portal];
+
+  const completeInstallAndOpen = useCallback(() => {
+    setDeferredPrompt(null);
+    deferredRef.current = null;
+    setOpeningApp(true);
+    try {
+      localStorage.setItem(`mct_installed_${portal}`, 'true');
+    } catch {
+      // Ignore storage quota errors
+    }
+
+    // Attempt to hand off to the newly registered standalone PWA scope and auto-open smoothly
+    window.setTimeout(() => {
+      try {
+        if (!detectStandalone()) {
+          window.open(window.location.href, '_self');
+        }
+      } catch {
+        // Ignore popup/navigation blocks
+      }
+      setLaunchedAfterInstall(true);
+      setOpeningApp(false);
+    }, 1200);
+  }, [portal]);
 
   useEffect(() => {
     const mq = window.matchMedia('(display-mode: standalone)');
@@ -61,17 +80,29 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      const promptEvt = e as BeforeInstallPromptEvent;
+      deferredRef.current = promptEvt;
+      setDeferredPrompt(promptEvt);
+      setFallbackNotice(null);
+
+      // Automatically trigger the native install prompt immediately whenever browser activation allows
+      const ua = (navigator as Navigator & { userActivation?: { isActive?: boolean } })
+        .userActivation;
+      if (ua?.isActive) {
+        promptEvt
+          .prompt()
+          .then(() => promptEvt.userChoice)
+          .then((choice) => {
+            if (choice.outcome === 'accepted') {
+              completeInstallAndOpen();
+            }
+          })
+          .catch(() => {});
+      }
     };
 
     const onAppInstalled = () => {
-      setDeferredPrompt(null);
-      setJustInstalled(true);
-      try {
-        localStorage.setItem(`mct_installed_${portal}`, 'true');
-      } catch {
-        // Ignore storage quota errors
-      }
+      completeInstallAndOpen();
     };
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
@@ -81,21 +112,38 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onAppInstalled);
     };
-  }, [portal]);
+  }, [completeInstallAndOpen]);
 
-  if (isStandalone) {
+  if (isStandalone || launchedAfterInstall) {
     return <>{children}</>;
   }
 
   const handleInstallClick = async () => {
-    if (!deferredPrompt) return;
     setInstalling(true);
     try {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === 'accepted') {
-        setDeferredPrompt(null);
-        setJustInstalled(true);
+      let promptEvt = deferredRef.current || deferredPrompt;
+
+      // Wait briefly in case beforeinstallprompt is still completing registration
+      if (!promptEvt && !isIOS && !isInApp) {
+        await new Promise((r) => window.setTimeout(r, 400));
+        promptEvt = deferredRef.current;
+      }
+
+      if (promptEvt) {
+        await promptEvt.prompt();
+        const choice = await promptEvt.userChoice;
+        if (choice.outcome === 'accepted') {
+          completeInstallAndOpen();
+        }
+        return;
+      }
+
+      if (isInApp) {
+        setFallbackNotice('inapp');
+      } else if (isIOS) {
+        setFallbackNotice('ios');
+      } else {
+        setFallbackNotice('already');
       }
     } finally {
       setInstalling(false);
@@ -104,7 +152,7 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
 
   return (
     <div className="min-h-[100dvh] w-full bg-white sm:bg-slate-950 flex flex-col sm:items-center sm:justify-center sm:p-6 lg:p-10 relative overflow-x-hidden">
-      {/* Desktop/Tablet Ambient Glow */}
+      {/* Ambient Backdrop Glow */}
       <div
         className="hidden sm:block pointer-events-none fixed -top-32 -left-24 w-96 h-96 rounded-full blur-3xl opacity-25"
         style={{ background: theme.gradMid }}
@@ -114,7 +162,7 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
         style={{ background: theme.gradEnd }}
       />
 
-      {/* Responsive Mobile Full-Sheet & Desktop 2-Column Split Card */}
+      {/* Responsive Background Landing Shell */}
       <div className="relative z-10 w-full flex-1 sm:flex-initial sm:max-w-[470px] lg:max-w-[920px] bg-white sm:rounded-[32px] sm:shadow-2xl sm:overflow-hidden lg:grid lg:grid-cols-12 flex flex-col">
         {/* Desktop Left Showcase Panel */}
         <aside
@@ -129,21 +177,16 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
             />
             <div className="space-y-2">
               <span className="inline-block text-[11px] font-mono font-bold uppercase tracking-widest px-3 py-0.5 rounded-full bg-white/15 border border-white/20">
-                {theme.code} • Web App
+                {theme.code}
               </span>
-              <h2 className="text-2xl font-extrabold leading-snug">
-                Install {theme.code} to Continue
-              </h2>
-              <p className="text-xs text-white/80 leading-relaxed">
-                Every student and representative accesses {theme.code} directly from their
-                installed home-screen or desktop app icon.
-              </p>
+              <h2 className="text-2xl font-extrabold leading-snug">{theme.name}</h2>
+              <p className="text-xs text-white/80 leading-relaxed">{theme.department}</p>
             </div>
 
             <div className="space-y-2.5 text-xs pt-2">
               <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-white/10 border border-white/15">
                 <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>Dedicated standalone app icon for {theme.code}</span>
+                <span>MCT</span>
               </div>
               <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-white/10 border border-white/15">
                 <WifiOff className="w-4 h-4 shrink-0" />
@@ -157,120 +200,79 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
           </div>
         </aside>
 
-        {/* Interactive Wave Header + Clean White Install Sheet */}
-        <div className="lg:col-span-7 flex-1 flex flex-col bg-white text-slate-900">
+        {/* Clean Wave Header + Minimal White Sheet (No written-out manual instructions) */}
+        <div className="lg:col-span-7 flex-1 flex flex-col bg-white text-slate-900 min-h-[420px]">
           <MorphingWaveHeader
             portal={portal}
             variant="install"
-            headline={`Get the ${theme.code} App`}
-            subheadline={`Install ${theme.code} on your phone or computer before signing in.`}
+            headline={theme.code}
+            subheadline={theme.department}
           />
+          <div className="flex-1 px-6 sm:px-8 py-8 flex items-center justify-center" />
+        </div>
+      </div>
 
-          <div className="flex-1 px-6 sm:px-8 pt-3 pb-8 flex flex-col justify-between space-y-6">
-            <div className="space-y-5">
-              {/* App Identity Row */}
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+      {/* AUTOMATIC INSTALL POP-UP MODAL */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Install ${theme.code}`}
+        className="fixed inset-0 z-40 flex items-center justify-center p-5 bg-slate-950/60 backdrop-blur-xs"
+      >
+        <div className="w-full max-w-xs sm:max-w-sm rounded-3xl bg-white text-slate-900 p-6 sm:p-7 shadow-2xl border border-slate-100 text-center space-y-5 animate-badge-bloom">
+          {openingApp ? (
+            <div className="py-4 space-y-3">
+              <CheckCircle2 className={`w-12 h-12 mx-auto ${theme.accentText}`} />
+              <h3 className="text-lg font-extrabold text-slate-900">Opening {theme.code}...</h3>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-3">
                 <img
                   src={theme.iconSrc}
                   alt={theme.code}
-                  className="w-16 h-16 rounded-2xl shadow-md border border-slate-200 shrink-0"
+                  className="w-20 h-20 rounded-[22px] mx-auto shadow-xl border border-slate-200/80"
                 />
-                <div className="text-left">
-                  <span
-                    className={`inline-block text-[10px] font-mono font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full border ${theme.accentSoftBg} ${theme.accentSoftBorder} ${theme.accentText}`}
-                  >
-                    Required App
-                  </span>
-                  <h2 className="text-base font-extrabold text-slate-900 mt-1">
-                    {theme.code} — {theme.name}
-                  </h2>
-                  <p className="text-xs text-slate-500">{theme.department}</p>
+                <div>
+                  <h3 className="text-xl font-extrabold tracking-tight text-slate-900">
+                    Install {theme.code}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">{theme.name}</p>
                 </div>
               </div>
 
-              {justInstalled ? (
-                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-5 space-y-2 text-center animate-step-forward">
-                  <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-                  <h3 className="text-base font-extrabold text-slate-900">
-                    {theme.code} Installed!
-                  </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Open the <strong>{theme.code}</strong> icon from your home screen or desktop
-                    apps to sign in and continue.
-                  </p>
-                </div>
-              ) : isInApp ? (
-                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-left space-y-2 text-xs text-amber-900">
-                  <div className="font-extrabold flex items-center gap-2 text-amber-700">
-                    <ExternalLink className="w-4 h-4 shrink-0" />
-                    Open in Chrome or Safari First
-                  </div>
-                  <p className="leading-relaxed">
-                    You opened this link inside an in-app browser (such as WhatsApp). Tap the{' '}
-                    <strong>3 dots (⋮)</strong> or browser icon in the corner and choose{' '}
-                    <strong>"Open in Chrome / Safari"</strong> to install{' '}
-                    <strong>{theme.code}</strong>.
-                  </p>
-                </div>
-              ) : deferredPrompt ? (
-                <div className="space-y-3">
-                  <button
-                    type="button"
-                    onClick={handleInstallClick}
-                    disabled={installing}
-                    className={`w-full py-4 rounded-full text-white font-bold text-sm tracking-wide transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer ${theme.pillBtn} ${theme.pillShadow}`}
-                  >
-                    <Download className="w-5 h-5" />
-                    {installing ? `Installing ${theme.code}...` : `Install ${theme.code} App Now`}
-                  </button>
-                  <p className="text-[11px] text-center text-slate-400">
-                    Fast 1-tap install • Works on Android, iOS, Windows & Mac.
-                  </p>
-                </div>
-              ) : isIOS ? (
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-left space-y-3 text-xs text-slate-700">
-                  <div className="font-extrabold text-slate-900 flex items-center gap-2">
-                    <Smartphone className={`w-4 h-4 ${theme.accentText}`} />
-                    Install on iPhone / iPad (Safari):
-                  </div>
-                  <ol className="space-y-2 list-decimal list-inside leading-relaxed">
-                    <li>
-                      Tap the <Share className="w-3.5 h-3.5 inline text-sky-600 mx-0.5" />{' '}
-                      <strong>Share</strong> button in Safari.
-                    </li>
-                    <li>
-                      Scroll down and tap <strong>"Add to Home Screen"</strong>.
-                    </li>
-                    <li>
-                      Tap <strong>Add</strong>, then launch <strong>{theme.code}</strong> from your
-                      home screen.
-                    </li>
-                  </ol>
-                </div>
-              ) : (
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-left space-y-2.5 text-xs text-slate-600">
-                  <div className="font-extrabold text-slate-900 flex items-center gap-2">
-                    <Download className={`w-4 h-4 ${theme.accentText}`} />
-                    Install or Launch {theme.code}
-                  </div>
-                  <p className="leading-relaxed">
-                    Click the <strong>Install icon</strong> in your browser's address bar (or menu{' '}
-                    <strong>⋮ → Install app / Add to Home screen</strong>) to add{' '}
-                    <strong>{theme.code}</strong> to your device.
-                  </p>
-                  <p className={`text-[11px] font-semibold ${theme.accentText}`}>
-                    Already installed? Click <strong>"Open in app"</strong> in the address bar or
-                    open <strong>{theme.code}</strong> from your home screen / desktop.
-                  </p>
+              {fallbackNotice === 'inapp' && (
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 flex items-center justify-center gap-2">
+                  <ExternalLink className="w-4 h-4 shrink-0 text-amber-600" />
+                  <span>Open this link in Chrome or Safari to install.</span>
                 </div>
               )}
-            </div>
 
-            <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-              <span>{theme.code} Official Web App</span>
-              <span>Mobile & Desktop Ready</span>
-            </div>
-          </div>
+              {fallbackNotice === 'ios' && (
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700">
+                  Tap <Share className="w-3.5 h-3.5 inline text-sky-600 mx-0.5" />{' '}
+                  <strong>Share</strong> → <strong>Add to Home Screen</strong>.
+                </div>
+              )}
+
+              {fallbackNotice === 'already' && (
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700">
+                  <strong>{theme.code}</strong> is already installed — tap{' '}
+                  <strong>Open in app</strong> at the top bar or open it from your home screen.
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void handleInstallClick()}
+                disabled={installing}
+                className={`w-full py-3.5 rounded-full text-white font-bold text-sm tracking-wide transition active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer ${theme.pillBtn} ${theme.pillShadow}`}
+              >
+                <Download className="w-4 h-4" />
+                {installing ? 'Installing...' : 'Install'}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>
