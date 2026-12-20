@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
 import { MandatoryInstallGate } from './components/MandatoryInstallGate';
+import { SplashReveal } from './components/MorphingWaveHeader';
 import { StaffDashboard } from './components/StaffDashboard';
 import { StudentDashboard } from './components/StudentDashboard';
 import {
@@ -26,6 +27,7 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
   const [bootstrapping, setBootstrapping] = useState<boolean>(() =>
     Boolean(getAuthToken(portal))
   );
+  const [showSplash, setShowSplash] = useState<boolean>(true);
   const [offlineQueue, setOfflineQueue] = useState<OfflinePendingCheckIn[]>(() =>
     loadOfflineQueue()
   );
@@ -143,47 +145,51 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
     setState(EMPTY_APP_STATE);
   };
 
-  if (bootstrapping) {
-    return (
-      <div className="min-h-screen bg-slate-950 text-slate-300 flex items-center justify-center text-sm">
-        Loading MCT Portal...
-      </div>
-    );
-  }
-
   return (
-    <MandatoryInstallGate portal={portal}>
-      <div className="min-h-screen bg-slate-950 text-slate-100">
-        {!currentUser ? (
-          <AuthScreen
-            portal={portal}
-            onAuthenticated={(u) => {
-              setCurrentUser(u);
-              void refreshSession();
-            }}
-          />
-        ) : portal === 'student' ? (
-          <StudentDashboard
-            user={currentUser}
-            state={state}
-            isOnline={isOnline}
-            offlineQueue={offlineQueue}
-            onRefresh={refreshSession}
-            onQueueOffline={handleQueueOffline}
-            onSyncOffline={() => void syncOfflineCheckIns()}
-            onLogout={handleLogout}
-          />
-        ) : (
-          <StaffDashboard
-            portal={portal}
-            user={currentUser}
-            state={state}
-            onRefresh={refreshSession}
-            onLogout={handleLogout}
-          />
-        )}
-      </div>
-    </MandatoryInstallGate>
+    <>
+      {showSplash && (
+        <SplashReveal
+          portal={portal}
+          holdOpen={bootstrapping}
+          onFinished={() => setShowSplash(false)}
+        />
+      )}
+
+      {!bootstrapping && (
+        <MandatoryInstallGate portal={portal}>
+          <div className="min-h-screen bg-slate-950 text-slate-100">
+            {!currentUser ? (
+              <AuthScreen
+                portal={portal}
+                onAuthenticated={(u) => {
+                  setCurrentUser(u);
+                  void refreshSession();
+                }}
+              />
+            ) : portal === 'student' ? (
+              <StudentDashboard
+                user={currentUser}
+                state={state}
+                isOnline={isOnline}
+                offlineQueue={offlineQueue}
+                onRefresh={refreshSession}
+                onQueueOffline={handleQueueOffline}
+                onSyncOffline={() => void syncOfflineCheckIns()}
+                onLogout={handleLogout}
+              />
+            ) : (
+              <StaffDashboard
+                portal={portal}
+                user={currentUser}
+                state={state}
+                onRefresh={refreshSession}
+                onLogout={handleLogout}
+              />
+            )}
+          </div>
+        </MandatoryInstallGate>
+      )}
+    </>
   );
 };
 
