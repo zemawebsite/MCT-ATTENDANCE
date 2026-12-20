@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#030712" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-student-192.png?v=4" />
+    <link rel="manifest" href="./manifest-legacy-as.webmanifest" />
+    <title>MCT AS — Student Attendance</title>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var returnTo = params.get('return_to');
+        var delay = returnTo ? 320 : 80;
+        window.setTimeout(function () {
+          window.location.replace('./mct-as/' + window.location.search + window.location.hash);
+        }, delay);
+      })();
+    </script>
+  </head>
+  <body style="margin:0;background:#030712;color:#f8fafc;"></body>
+</html>

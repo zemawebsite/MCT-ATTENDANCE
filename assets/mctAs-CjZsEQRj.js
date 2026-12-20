@@ -1,0 +1,1 @@
+import{r as e,c as o,j as t,a as s,A as a}from"./index-DeRUwSTQ.js";e("student");const c=new URLSearchParams(window.location.search),r=c.get("return_to");r!=="mct-cr"&&r!=="mct-ad"&&o.createRoot(document.getElementById("root")).render(t.jsx(s.StrictMode,{children:t.jsx(a,{portal:"student"})}));

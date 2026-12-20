@@ -1,0 +1,1 @@
+import{r as e,c as t,j as r,a as o,A as s}from"./index-DeRUwSTQ.js";e("super_admin");t.createRoot(document.getElementById("root")).render(r.jsx(o.StrictMode,{children:r.jsx(s,{portal:"super_admin"})}));
