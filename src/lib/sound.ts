@@ -83,7 +83,7 @@ export function sendLiveNotification(
     try {
       new Notification(title, {
         body,
-        icon: '/icon-mct-cr-192.png',
+        icon: `${import.meta.env.BASE_URL}icon-mct-cr-192.png`,
       });
     } catch {
       // Ignore Notification constructor issues on restricted mobile browsers
