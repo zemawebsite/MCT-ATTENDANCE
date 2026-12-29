@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
   Bell,
   CalendarPlus,
   Check,
   CheckCircle2,
   ClipboardList,
+  Clock,
   CreditCard,
   Crosshair,
   Download,
@@ -40,6 +42,7 @@ import {
 } from '../lib/sound';
 import { usePortalTheme } from '../lib/theme';
 import { getPresenceStatus } from '../lib/presence';
+import { getArchiveStatus, type LectureArchiveStatus } from '../lib/lectureArchive';
 import {
   exportCourseStorageCsv,
   exportDailyCombinedAttendanceCsv,
@@ -72,6 +75,7 @@ import { AdminAuditLogPanel } from './AdminAuditLogPanel';
 import { AdminLockdownPanel } from './AdminLockdownPanel';
 import { AdminTrashPanel } from './AdminTrashPanel';
 import { LiquidThemeToggle } from './LiquidThemeToggle';
+import { PastCoursesPanel } from './PastCoursesPanel';
 import { StaffPaymentsPanel } from './StaffPaymentsPanel';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -89,6 +93,7 @@ interface StaffDashboardProps {
 
 type StaffTab =
   | 'schedule'
+  | 'past'
   | 'attendance'
   | 'payments'
   | 'whitelist'
@@ -123,14 +128,15 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     : `${user.full_name} (${appShortName})`;
 
   const canSeeTab = (tabId: StaffTab): boolean => {
+    const permTab = tabId === 'past' ? 'schedule' : tabId;
     if (!isSuperAdmin) {
       return ['schedule', 'attendance', 'payments', 'whitelist', 'requests', 'accounts'].includes(
-        tabId
+        permTab
       );
     }
     if (!isSubAdmin) return true;
     const allowed = user.allowed_tabs || [];
-    return allowed.includes(tabId);
+    return allowed.includes(permTab);
   };
 
   const [tab, setTab] = useState<StaffTab>(() => {
@@ -451,19 +457,57 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   };
 
   const handleDeleteLecture = async (lectureId: string) => {
-    if (!isSuperAdmin) return;
-    if (
-      !window.confirm(
-        'Move this lecture and its attendance records to Trash? You can restore it later from the Trash tab.'
-      )
-    ) {
+    const confirmMsg = isSuperAdmin
+      ? 'Move this lecture and its attendance records to Trash? It will be removed from all tabs and dropdowns, and can be restored from Trash.'
+      : 'Delete this lecture and its attendance records? It will be removed from Past Courses, Schedule, and Export dropdowns. Admin can restore it later from Trash.';
+    if (!window.confirm(confirmMsg)) {
+      return;
+    }
+    const res = await runAction(
+      { action: 'delete_lecture', lecture_id: lectureId },
+      isSuperAdmin ? 'Lecture moved to Trash.' : 'Lecture deleted everywhere (backed up to Trash).',
+      'alert'
+    );
+    if (res && selectedLectureId === lectureId) {
+      const next = state.lectures.find((l) => l.id !== lectureId);
+      setSelectedLectureId(next?.id || '');
+    }
+  };
+
+  const handleArchiveLecture = async (lec: Lecture, unarchive: boolean) => {
+    if (!unarchive && lec.is_active) {
+      notify('Turn attendance OFF before moving this class to Past Courses.', 'alert');
       return;
     }
     await runAction(
-      { action: 'delete_lecture', lecture_id: lectureId },
-      'Lecture moved to Trash.',
-      'alert'
+      { action: 'archive_lecture', lecture_id: lec.id, unarchive },
+      unarchive
+        ? `Restored ${lec.course_code} back to Schedule & Live.`
+        : `Moved ${lec.course_code} to Past Courses (still in Export dropdowns).`,
+      unarchive ? 'toggle_on' : 'notify'
     );
+  };
+
+  const handleCloneLecture = (lec: Lecture) => {
+    setCourseCode(lec.course_code);
+    setCourseTitle(lec.course_title);
+    setLecturerName(lec.lecturer_name || '');
+    setVenueName(lec.venue_name || state.settings.default_venue);
+    setLectureDate(todayIso());
+    setStartTime(lec.start_time || '09:00');
+    setEndTime(lec.end_time || '11:00');
+    setGpsLat(String(lec.gps_lat ?? state.settings.default_lat));
+    setGpsLng(String(lec.gps_lng ?? state.settings.default_lng));
+    setRadiusM(String(lec.geofence_radius_m ?? state.settings.default_radius_m));
+    setTab('schedule');
+    notify(`Loaded ${lec.course_code} into Schedule form — confirm date & add!`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenInAttendance = (lectureId: string) => {
+    setSelectedLectureId(lectureId);
+    setTab('attendance');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleManualOverride = async (studentsToMark: WhitelistStudent[]) => {
@@ -613,6 +657,24 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   };
 
   // --- Computed ---
+  const lectureArchiveMeta = useMemo(() => {
+    const map = new Map<string, LectureArchiveStatus>();
+    for (const lec of state.lectures) {
+      map.set(lec.id, getArchiveStatus(lec, nowTick));
+    }
+    return map;
+  }, [state.lectures, nowTick]);
+
+  const liveLectures = useMemo(
+    () => state.lectures.filter((l) => !lectureArchiveMeta.get(l.id)?.isArchived),
+    [state.lectures, lectureArchiveMeta]
+  );
+
+  const pastLectures = useMemo(
+    () => state.lectures.filter((l) => lectureArchiveMeta.get(l.id)?.isArchived),
+    [state.lectures, lectureArchiveMeta]
+  );
+
   const selectedLecture =
     state.lectures.find((l) => l.id === selectedLectureId) || state.lectures[0] || null;
   const effectiveLectureId = selectedLecture?.id || '';
@@ -945,7 +1007,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               {state.lectures.filter((l) => l.is_active).length}
             </div>
             <div className="hidden sm:block text-[11px] text-slate-500 mt-0.5">
-              {state.lectures.length} total scheduled
+              {liveLectures.length} live • {pastLectures.length} past
             </div>
           </div>
           <div className="rounded-2xl mct-surface p-3 sm:p-4 min-w-0">
@@ -969,6 +1031,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           {(
             [
               { id: 'schedule', label: 'Schedule & Live ON/OFF', icon: CalendarPlus },
+              {
+                id: 'past' as const,
+                label: `Past Courses (${pastLectures.length})`,
+                icon: Archive,
+              },
               { id: 'attendance', label: 'Attendance & Export', icon: ClipboardList },
               {
                 id: 'payments',
@@ -1142,81 +1209,166 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
             {/* Lecture List with ON/OFF Switch */}
             <div className="lg:col-span-7 space-y-3">
-              <h2 className="text-sm font-bold text-white">Scheduled Lectures & Live Window</h2>
-              {state.lectures.map((lec) => {
-                const count = state.attendance.filter((a) => a.lecture_id === lec.id).length;
-                return (
-                  <div
-                    key={lec.id}
-                    className={`rounded-2xl p-4 space-y-3 ${
-                      lec.is_active ? 'mct-surface-hero' : 'mct-surface'
-                    }`}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-sm font-bold text-white">
+                  Scheduled Lectures &amp; Live Window ({liveLectures.length})
+                </h2>
+                {pastLectures.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setTab('past')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl mct-btn-tinted text-[11px] font-semibold"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-xs font-bold mct-text-primary">
-                            {lec.course_code}
-                          </span>
-                          <span className="text-xs text-slate-400">
-                            {lec.lecture_date} • {lec.start_time}–{lec.end_time}
-                          </span>
-                          <span className="text-xs px-2 py-0.5 rounded-full mct-badge-muted">
-                            {count} present
-                          </span>
-                        </div>
-                        <h3 className="text-sm font-semibold text-white break-words">{lec.course_title}</h3>
-                        <p className="text-xs text-slate-400 break-words">
-                          {lec.venue_name} • GPS: {lec.gps_lat.toFixed(4)}, {lec.gps_lng.toFixed(4)}{' '}
-                          ({lec.geofence_radius_m}m)
-                        </p>
-                      </div>
+                    <Archive className="w-3.5 h-3.5" />
+                    Past Courses ({pastLectures.length})
+                  </button>
+                )}
+              </div>
 
-                      <div className="flex items-center gap-2 w-full sm:w-auto sm:shrink-0">
-                        <button
-                          onClick={() => handleToggleLecture(lec)}
-                          className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${
-                            lec.is_active ? 'mct-btn-danger-solid' : 'mct-btn-primary'
-                          }`}
-                        >
-                          <Power className="w-3.5 h-3.5" />
-                          {lec.is_active ? 'Turn OFF' : 'Turn ON'}
-                        </button>
-                        {isSuperAdmin && (
+              {liveLectures.length === 0 ? (
+                <div className="rounded-2xl mct-surface py-10 px-4 text-center space-y-2.5">
+                  <div className="w-10 h-10 rounded-2xl mct-badge-primary mx-auto flex items-center justify-center">
+                    <Archive className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-sm font-bold text-white">
+                    {pastLectures.length > 0
+                      ? 'Schedule & Live is clean and uncluttered'
+                      : 'No lectures scheduled yet'}
+                  </h3>
+                  <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                    {pastLectures.length > 0
+                      ? `${pastLectures.length} older ${
+                          pastLectures.length === 1 ? 'class has' : 'classes have'
+                        } moved to Past Courses automatically after 15 hours (and remain in Export dropdowns).`
+                      : 'Create your first lecture using the form on the left to open live attendance.'}
+                  </p>
+                  {pastLectures.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setTab('past')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                      Open Past Courses ({pastLectures.length})
+                    </button>
+                  )}
+                </div>
+              ) : (
+                liveLectures.map((lec) => {
+                  const count = state.attendance.filter((a) => a.lecture_id === lec.id).length;
+                  const meta = lectureArchiveMeta.get(lec.id);
+                  return (
+                    <div
+                      key={lec.id}
+                      className={`rounded-2xl p-4 space-y-3 ${
+                        lec.is_active ? 'mct-surface-hero' : 'mct-surface'
+                      }`}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-xs font-bold mct-text-primary">
+                              {lec.course_code}
+                            </span>
+                            <span className="text-xs text-slate-400">
+                              {lec.lecture_date} • {lec.start_time}–{lec.end_time}
+                            </span>
+                            <span className="text-xs px-2 py-0.5 rounded-full mct-badge-muted">
+                              {count} present
+                            </span>
+                            {!lec.is_active && meta?.reason === 'countdown' && (
+                              <span
+                                className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full mct-badge-primary"
+                                title="Closed classes move automatically to Past Courses after 15 hours"
+                              >
+                                <Clock className="w-3 h-3" />
+                                Archives in {meta.countdownLabel}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="text-sm font-semibold text-white break-words">
+                            {lec.course_title}
+                          </h3>
+                          <p className="text-xs text-slate-400 break-words">
+                            {lec.venue_name} • GPS: {lec.gps_lat.toFixed(4)}, {lec.gps_lng.toFixed(4)}{' '}
+                            ({lec.geofence_radius_m}m)
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 w-full sm:w-auto sm:shrink-0">
+                          <button
+                            onClick={() => handleToggleLecture(lec)}
+                            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${
+                              lec.is_active ? 'mct-btn-danger-solid' : 'mct-btn-primary'
+                            }`}
+                          >
+                            <Power className="w-3.5 h-3.5" />
+                            {lec.is_active ? 'Turn OFF' : 'Turn ON'}
+                          </button>
+                          {!lec.is_active && (
+                            <button
+                              type="button"
+                              onClick={() => void handleArchiveLecture(lec, false)}
+                              title="Move to Past Courses now"
+                              aria-label="Move to Past Courses"
+                              className="p-2.5 sm:p-2 rounded-xl mct-btn-ghost shrink-0"
+                            >
+                              <Archive className="w-4 h-4" />
+                            </button>
+                          )}
                           <button
                             onClick={() => handleDeleteLecture(lec.id)}
                             title="Delete Lecture"
+                            aria-label="Delete Lecture"
                             className="p-2.5 sm:p-2 rounded-xl mct-btn-danger shrink-0"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {lec.is_active && lec.session_pin && (
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl mct-bg-primary-soft border mct-border-primary">
-                        <div className="flex items-center gap-2 flex-wrap text-xs mct-text-primary-soft">
-                          <KeyRound className="w-4 h-4 mct-text-primary shrink-0" />
-                          <span>Active PIN:</span>
-                          <strong className="font-mono text-base tracking-widest text-white">
-                            {lec.session_pin}
-                          </strong>
                         </div>
-                        <button
-                          onClick={() => handleUpdateLectureGps(lec)}
-                          className="text-[11px] mct-text-primary hover:underline flex items-center gap-1 self-start sm:self-center cursor-pointer"
-                        >
-                          <Crosshair className="w-3 h-3" />
-                          Update Venue GPS
-                        </button>
                       </div>
-                    )}
-                  </div>
-                );
-              })}
+
+                      {lec.is_active && lec.session_pin && (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl mct-bg-primary-soft border mct-border-primary">
+                          <div className="flex items-center gap-2 flex-wrap text-xs mct-text-primary-soft">
+                            <KeyRound className="w-4 h-4 mct-text-primary shrink-0" />
+                            <span>Active PIN:</span>
+                            <strong className="font-mono text-base tracking-widest text-white">
+                              {lec.session_pin}
+                            </strong>
+                          </div>
+                          <button
+                            onClick={() => handleUpdateLectureGps(lec)}
+                            className="text-[11px] mct-text-primary hover:underline flex items-center gap-1 self-start sm:self-center cursor-pointer"
+                          >
+                            <Crosshair className="w-3 h-3" />
+                            Update Venue GPS
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
+        )}
+
+        {/* TAB 1B: PAST COURSES ARCHIVE (AUTO-MOVED AFTER 15 HOURS) */}
+        {tab === 'past' && canSeeTab('schedule') && (
+          <PastCoursesPanel
+            pastLectures={pastLectures}
+            allLectures={state.lectures}
+            attendance={state.attendance}
+            whitelistCount={state.whitelist.length}
+            archiveMeta={lectureArchiveMeta}
+            nowTick={nowTick}
+            staffDisplayLabel={staffDisplayLabel}
+            pdfAccentTheme={isSuperAdmin ? 'amber' : 'sky'}
+            onRestoreToLive={(lec) => handleArchiveLecture(lec, true)}
+            onDeleteLecture={handleDeleteLecture}
+            onCloneLecture={handleCloneLecture}
+            onOpenInAttendance={handleOpenInAttendance}
+          />
         )}
 
         {/* TAB 2: ATTENDANCE LISTS, EXPORTS & MANUAL OVERRIDE */}
@@ -1314,11 +1466,15 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   onChange={(e) => setSelectedLectureId(e.target.value)}
                   className="w-full sm:w-auto min-w-0 px-3 py-2 rounded-xl mct-input text-xs"
                 >
-                  {state.lectures.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.course_code} — {l.lecture_date} ({l.start_time})
-                    </option>
-                  ))}
+                  {state.lectures.map((l) => {
+                    const isPast = Boolean(lectureArchiveMeta.get(l.id)?.isArchived);
+                    return (
+                      <option key={l.id} value={l.id}>
+                        {l.course_code} — {l.lecture_date} ({l.start_time})
+                        {isPast ? ' • Past' : l.is_active ? ' • LIVE' : ''}
+                      </option>
+                    );
+                  })}
                 </select>
                 {selectedLecture && (
                   <div className="grid grid-cols-2 sm:flex items-center gap-2">

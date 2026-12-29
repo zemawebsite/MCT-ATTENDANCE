@@ -59,6 +59,7 @@ export interface Lecture {
   session_pin: string | null;
   opened_at: string | null;
   closed_at: string | null;
+  archived_at?: string | null;
   gps_lat: number;
   gps_lng: number;
   geofence_radius_m: number;
