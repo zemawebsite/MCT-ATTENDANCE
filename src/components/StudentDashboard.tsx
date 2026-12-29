@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   CloudOff,
+  CreditCard,
   History,
   Home,
   Loader2,
@@ -34,6 +35,7 @@ import type {
   OfflinePendingCheckIn,
   UserProfile,
 } from '../types';
+import { StudentPaymentsPanel } from './StudentPaymentsPanel';
 
 interface StudentDashboardProps {
   user: UserProfile;
@@ -46,7 +48,7 @@ interface StudentDashboardProps {
   onLogout: () => void;
 }
 
-type StudentTab = 'home' | 'lectures' | 'history' | 'account';
+type StudentTab = 'home' | 'lectures' | 'payments' | 'history' | 'account';
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -551,6 +553,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           </div>
         )}
 
+        {/* PAYMENTS & TEXTBOOKS TAB (Independent from attendance check-in) */}
+        {tab === 'payments' && (
+          <StudentPaymentsPanel
+            items={state.paymentItems || []}
+            submissions={state.paymentSubmissions || []}
+            onRefresh={onRefresh}
+          />
+        )}
+
         {/* HISTORY TAB */}
         {tab === 'history' && (
           <div className="space-y-4">
@@ -849,11 +860,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
       {/* Bottom Mobile Navigation */}
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800">
-        <div className="max-w-3xl mx-auto grid grid-cols-4">
+        <div className="max-w-3xl mx-auto grid grid-cols-5">
           {(
             [
               { id: 'home', label: 'Home', icon: Home },
               { id: 'lectures', label: 'Lectures', icon: BookOpen },
+              { id: 'payments', label: 'Payments', icon: CreditCard },
               { id: 'history', label: 'History', icon: History },
               { id: 'account', label: 'Account', icon: User },
             ] as const

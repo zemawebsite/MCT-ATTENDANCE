@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardList,
+  CreditCard,
   Crosshair,
   Download,
   Edit3,
@@ -58,6 +59,7 @@ import {
   markPortalInstalled,
 } from '../lib/pwa';
 import type { Lecture, UserProfile, WhitelistStudent } from '../types';
+import { StaffPaymentsPanel } from './StaffPaymentsPanel';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -72,7 +74,7 @@ interface StaffDashboardProps {
   onLogout: () => void;
 }
 
-type StaffTab = 'schedule' | 'attendance' | 'whitelist' | 'requests' | 'admin';
+type StaffTab = 'schedule' | 'attendance' | 'payments' | 'whitelist' | 'requests' | 'admin';
 
 function todayIso(): string {
   const d = new Date();
@@ -124,6 +126,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     users: state.users.length,
     attendance: state.attendance.length,
     requests: state.changeRequests.length,
+    payments: (state.paymentSubmissions || []).length,
     security: state.securityEvents.length,
   });
 
@@ -167,6 +170,15 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       );
       setToast(`Attendance Marked: ${latest?.full_name} (${lec?.course_code || 'Class'})`);
       setTimeout(() => setToast(null), 5000);
+    } else if ((state.paymentSubmissions || []).length > prev.payments) {
+      const latest = (state.paymentSubmissions || [])[0];
+      sendLiveNotification(
+        `${appShortName} — New Payment Receipt`,
+        `${latest?.full_name || 'A student'} (${latest?.reg_no || ''}) uploaded a payment receipt for verification.`,
+        'notify'
+      );
+      setToast(`New Payment Receipt: ${latest?.full_name || 'Student'}`);
+      setTimeout(() => setToast(null), 5000);
     } else if (state.changeRequests.length > prev.requests) {
       const latest = state.changeRequests[0];
       sendLiveNotification(
@@ -181,6 +193,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       users: state.users.length,
       attendance: state.attendance.length,
       requests: state.changeRequests.length,
+      payments: (state.paymentSubmissions || []).length,
       security: state.securityEvents.length,
     };
   }, [
@@ -188,6 +201,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     state.users,
     state.attendance,
     state.changeRequests,
+    state.paymentSubmissions,
     state.securityEvents,
     state.lectures,
   ]);
@@ -529,6 +543,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   }, [state.whitelist, manualSearch]);
 
   const pendingReqCount = state.changeRequests.filter((r) => r.status === 'pending').length;
+  const pendingPayCount = (state.paymentSubmissions || []).filter(
+    (s) => s.status === 'pending' || s.status === 'under_review'
+  ).length;
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-12">
@@ -677,6 +694,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             [
               { id: 'schedule', label: 'Schedule & Live ON/OFF', icon: CalendarPlus },
               { id: 'attendance', label: 'Attendance & Export', icon: ClipboardList },
+              {
+                id: 'payments',
+                label: `Payments & Textbooks (${pendingPayCount})`,
+                icon: CreditCard,
+              },
               { id: 'whitelist', label: `Whitelist (${state.whitelist.length})`, icon: Users },
               { id: 'requests', label: `Requests & Devices (${pendingReqCount})`, icon: Smartphone },
               ...(isSuperAdmin
@@ -1273,6 +1295,17 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               </div>
             </div>
           </div>
+        )}
+
+        {/* TAB 2B: PAYMENTS & TEXTBOOKS VERIFICATION */}
+        {tab === 'payments' && (
+          <StaffPaymentsPanel
+            portal={portal}
+            isSuperAdmin={isSuperAdmin}
+            items={state.paymentItems || []}
+            submissions={state.paymentSubmissions || []}
+            runAction={runAction}
+          />
         )}
 
         {/* TAB 4: REQUESTS & EMERGENCY DEVICE UNBIND */}

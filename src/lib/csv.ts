@@ -131,3 +131,52 @@ export function parseWhitelistCsv(text: string): Array<{ reg_no: string; full_na
   }
   return results;
 }
+
+
+export function exportPaymentSubmissionsCsv(
+  title: string,
+  submissions: Array<{
+    reg_no: string;
+    full_name: string;
+    student_phone?: string | null;
+    amount_paid: number;
+    sender_name: string;
+    transaction_ref: string;
+    status: string;
+    reviewer_name?: string | null;
+    review_note?: string | null;
+    submitted_at: string;
+  }>
+): void {
+  const sorted = [...submissions].sort((a, b) => a.full_name.localeCompare(b.full_name));
+  const headers = [
+    'S/N',
+    'Registration Number',
+    'Full Name',
+    'Phone / WhatsApp',
+    'Item',
+    'Amount (NGN)',
+    'Sender Account Name',
+    'Transaction Ref / Session ID',
+    'Verification Status',
+    'Reviewed By',
+    'Review Note',
+    'Submitted At',
+  ];
+  const rows = sorted.map((s, idx) => [
+    idx + 1,
+    s.reg_no,
+    s.full_name,
+    s.student_phone ?? '',
+    title,
+    s.amount_paid,
+    s.sender_name,
+    s.transaction_ref,
+    s.status.toUpperCase(),
+    s.reviewer_name ?? '',
+    s.review_note ?? '',
+    new Date(s.submitted_at).toLocaleString(),
+  ]);
+  const safeName = title.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 42);
+  downloadCsv(`MCT_Payments_${safeName}.csv`, headers, rows);
+}

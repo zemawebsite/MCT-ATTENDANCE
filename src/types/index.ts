@@ -109,6 +109,46 @@ export interface ProfileChangeRequest {
   reviewed_at?: string | null;
 }
 
+export type PaymentCategory = 'portal_dues' | 'textbook';
+export type PaymentSubmissionStatus = 'pending' | 'under_review' | 'approved' | 'rejected';
+
+export interface PaymentItem {
+  id: string;
+  category: PaymentCategory;
+  course_code?: string | null;
+  title: string;
+  description?: string | null;
+  amount_ngn: number;
+  bank_name: string;
+  account_number: string;
+  account_name: string;
+  deadline?: string | null;
+  is_active: boolean;
+  created_by?: string | null;
+  created_at: string;
+}
+
+export interface PaymentSubmission {
+  id: string;
+  item_id: string;
+  student_id: string;
+  reg_no: string;
+  full_name: string;
+  student_phone?: string | null;
+  amount_paid: number;
+  sender_name: string;
+  transaction_ref: string;
+  file_hash: string;
+  receipt_mime: string;
+  receipt_filename?: string | null;
+  status: PaymentSubmissionStatus;
+  reviewed_by?: string | null;
+  reviewer_name?: string | null;
+  review_note?: string | null;
+  submitted_at: string;
+  reviewed_at?: string | null;
+}
+
 export interface SecurityEvent {
   id: string;
   fingerprint: string;
@@ -120,7 +160,8 @@ export interface SecurityEvent {
     | 'second_account_attempt'
     | 'device_mismatch'
     | 'device_unbound'
-    | 'lockout_cleared';
+    | 'lockout_cleared'
+    | 'duplicate_receipt_attempt';
   lockout_until?: string | null;
   details: string;
   created_at: string;
@@ -133,5 +174,5 @@ export interface SystemSettings {
   default_radius_m: number;
   default_venue: string;
   lockout_hours: number;
-  payment_gate_enabled: boolean; // Reserved for upcoming Payment & Textbook Verification module
+  payment_gate_enabled: boolean;
 }

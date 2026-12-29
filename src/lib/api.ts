@@ -4,6 +4,8 @@ import type {
   ChangeRequestType,
   Lecture,
   OfflinePendingCheckIn,
+  PaymentItem,
+  PaymentSubmission,
   ProfileChangeRequest,
   SecurityEvent,
   SystemSettings,
@@ -21,6 +23,8 @@ export interface AppState {
   attendance: AttendanceRecord[];
   changeRequests: ProfileChangeRequest[];
   securityEvents: SecurityEvent[];
+  paymentItems: PaymentItem[];
+  paymentSubmissions: PaymentSubmission[];
   settings: SystemSettings;
 }
 
@@ -201,7 +205,24 @@ export async function fetchPortalSession(
 ): Promise<{ ok: boolean; user?: UserProfile; state?: AppState; error?: string }> {
   const token = getAuthToken(portal);
   if (!token) return { ok: false, error: 'No session' };
-  return apiFetch('/api/me', { method: 'GET' }, portal);
+  const res = await apiFetch<{ ok: boolean; user?: UserProfile; state?: Partial<AppState>; error?: string }>(
+    '/api/me',
+    { method: 'GET' },
+    portal
+  );
+  if (res.ok && res.state) {
+    return {
+      ok: true,
+      user: res.user,
+      state: {
+        ...EMPTY_APP_STATE,
+        ...res.state,
+        paymentItems: res.state.paymentItems || [],
+        paymentSubmissions: res.state.paymentSubmissions || [],
+      },
+    };
+  }
+  return { ok: false, error: res.error || 'Failed to load session' };
 }
 
 export async function submitAttendanceCheckIn(payload: {
@@ -220,6 +241,40 @@ export async function submitAttendanceCheckIn(payload: {
     '/api/attendance/checkin',
     { method: 'POST', body: JSON.stringify(payload) },
     'student'
+  );
+}
+
+export async function submitPaymentReceiptRequest(payload: {
+  item_id: string;
+  sender_name: string;
+  transaction_ref: string;
+  file_hash: string;
+  receipt_data_url: string;
+  receipt_mime: string;
+  receipt_filename: string;
+}): Promise<{ ok: boolean; id?: string; error?: string }> {
+  return apiFetch(
+    '/api/payments/submit',
+    { method: 'POST', body: JSON.stringify(payload) },
+    'student'
+  );
+}
+
+export async function fetchPrivatePaymentReceipt(
+  portal: PortalKind,
+  submissionId: string
+): Promise<{
+  ok: boolean;
+  submission_id?: string;
+  receipt_mime?: string;
+  receipt_filename?: string;
+  data_url?: string;
+  error?: string;
+}> {
+  return apiFetch(
+    `/api/payments/receipt/${encodeURIComponent(submissionId)}`,
+    { method: 'GET' },
+    portal
   );
 }
 
@@ -283,6 +338,8 @@ export const EMPTY_APP_STATE: AppState = {
   attendance: [],
   changeRequests: [],
   securityEvents: [],
+  paymentItems: [],
+  paymentSubmissions: [],
   settings: {
     super_admin_email: 'wisdomnwajiaku2007@gmail.com',
     default_lat: 6.3106,
