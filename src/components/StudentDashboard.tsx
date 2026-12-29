@@ -15,7 +15,6 @@ import {
   LogOut,
   MapPin,
   RefreshCw,
-  Search,
   Send,
   ShieldAlert,
   Smartphone,
@@ -70,11 +69,23 @@ function getGreeting(): string {
   return 'Good evening';
 }
 
-function todayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate()
+function todayIso(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
   ).padStart(2, '0')}`;
+}
+
+function isSameLocalDay(isoTimestamp: string | null | undefined, targetDay: string): boolean {
+  if (!isoTimestamp) return false;
+  const parsed = Date.parse(isoTimestamp);
+  if (!Number.isFinite(parsed)) return false;
+  return todayIso(new Date(parsed)) === targetDay;
+}
+
+function msUntilNextMidnight(): number {
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1, 0);
+  return Math.max(1000, next.getTime() - now.getTime());
 }
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({
@@ -88,8 +99,31 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   onLogout,
 }) => {
   const [tab, setTab] = useState<StudentTab>('home');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [today, setToday] = useState<string>(() => todayIso());
   const { theme: portalTheme, changeTheme } = usePortalTheme('student');
+
+  // Auto-reset today's lecture list right at 12:00 AM midnight (and on tab wake)
+  useEffect(() => {
+    let timerId: number;
+    const scheduleNextReset = () => {
+      timerId = window.setTimeout(() => {
+        setToday(todayIso());
+        scheduleNextReset();
+      }, msUntilNextMidnight());
+    };
+    const syncDay = () => {
+      const current = todayIso();
+      setToday((prev) => (prev === current ? prev : current));
+    };
+    scheduleNextReset();
+    document.addEventListener('visibilitychange', syncDay);
+    window.addEventListener('focus', syncDay);
+    return () => {
+      window.clearTimeout(timerId);
+      document.removeEventListener('visibilitychange', syncDay);
+      window.removeEventListener('focus', syncDay);
+    };
+  }, []);
 
   // Check-in modal state
   const [selectedLecture, setSelectedLecture] = useState<Lecture | null>(null);
@@ -220,30 +254,30 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     });
   };
 
-  const today = todayIso();
   const firstName = user.full_name.split(' ')[1] || user.full_name.split(' ')[0];
 
+  // Show only today's scheduled classes (plus any class newly opened today); clears automatically at 12:00 AM
   const todayLectures = useMemo(
     () =>
       state.lectures
-        .filter((l) => l.lecture_date === today)
+        .filter(
+          (l) =>
+            l.lecture_date === today ||
+            (l.is_active && isSameLocalDay(l.opened_at, today))
+        )
         .sort((a, b) => a.start_time.localeCompare(b.start_time)),
     [state.lectures, today]
   );
 
-  const pastLectures = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return state.lectures
-      .filter((l) => l.lecture_date !== today)
-      .filter(
-        (l) =>
-          !q ||
-          l.course_code.toLowerCase().includes(q) ||
-          l.course_title.toLowerCase().includes(q) ||
-          l.lecture_date.includes(q)
-      )
-      .sort((a, b) => b.lecture_date.localeCompare(a.lecture_date));
-  }, [state.lectures, today, searchQuery]);
+  // Close check-in modal automatically if a previous day's class clears out at midnight
+  useEffect(() => {
+    if (!selectedLecture) return;
+    const stillVisibleToday = todayLectures.some((l) => l.id === selectedLecture.id);
+    if (!stillVisibleToday && !checkInSuccess) {
+      setSelectedLecture(null);
+      setPinInput('');
+    }
+  }, [todayLectures, selectedLecture, checkInSuccess]);
 
   const myAttendance = useMemo(
     () =>
@@ -597,14 +631,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
             {/* Daily Lecture Timeline */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <Calendar className="w-4 h-4 mct-text-primary" />
-                  Today's Lecture Timeline
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-sm font-semibold text-white flex items-center gap-2 flex-wrap">
+                  <Calendar className="w-4 h-4 mct-text-primary shrink-0" />
+                  <span>Today's Lecture Timeline</span>
+                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full mct-badge-muted">
+                    Resets 12:00 AM
+                  </span>
                 </h2>
                 <button
                   onClick={() => setTab('lectures')}
-                  className="text-xs mct-text-primary hover:underline cursor-pointer"
+                  className="text-xs mct-text-primary hover:underline cursor-pointer shrink-0"
                 >
                   View all →
                 </button>
@@ -690,93 +727,112 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
         {/* LECTURES TAB */}
         {tab === 'lectures' && (
-          <div className="space-y-5">
-            <div className="space-y-3">
-              <h2 className="text-sm font-semibold text-white">Active & Today's Lectures</h2>
-              {todayLectures.map((lec) => {
-                const checked = isCheckedIn(lec.id);
-                return (
-                  <div
-                    key={lec.id}
-                    className="rounded-2xl mct-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-bold mct-text-primary">
-                          {lec.course_code}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          {lec.start_time} – {lec.end_time}
-                        </span>
-                      </div>
-                      <div className="text-sm font-medium text-white break-words">{lec.course_title}</div>
-                      <div className="text-xs text-slate-400 break-words">
-                        {lec.lecturer_name} • {lec.venue_name}
-                      </div>
-                    </div>
-                    {checked ? (
-                      <span className="self-start sm:self-center px-3 py-1.5 rounded-lg mct-badge-primary text-xs font-medium shrink-0">
-                        Present
-                      </span>
-                    ) : lec.is_active ? (
-                      <button
-                        onClick={() => {
-                          setSelectedLecture(lec);
-                          setCheckInError(null);
-                          setCheckInSuccess(null);
-                        }}
-                        className="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 rounded-xl mct-btn-primary text-xs font-semibold shrink-0"
-                      >
-                        Check In
-                      </button>
-                    ) : (
-                      <span className="text-xs text-slate-500 shrink-0">Closed</span>
-                    )}
-                  </div>
-                );
-              })}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                Today's Lectures
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full mct-badge-muted">
+                  Resets 12:00 AM
+                </span>
+              </h2>
+              <span className="text-[11px] text-slate-400">
+                {todayLectures.length} {todayLectures.length === 1 ? 'class' : 'classes'} today
+              </span>
             </div>
 
-            {/* Search Older / Past Lectures */}
-            <div className="space-y-3 pt-2 border-t border-white/10">
-              <h2 className="text-sm font-semibold text-white">Search Past Lectures</h2>
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by course code, title, or date (YYYY-MM-DD)..."
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl mct-input text-sm"
-                />
-              </div>
-              {pastLectures.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-6">
-                  No past lectures found matching your search.
+            {todayLectures.length === 0 ? (
+              <div className="rounded-2xl mct-surface py-10 px-4 text-center space-y-2">
+                <div className="w-10 h-10 rounded-2xl mct-badge-primary mx-auto flex items-center justify-center">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <h3 className="text-sm font-bold text-white">No classes scheduled for today</h3>
+                <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                  Previous days&apos; courses clear automatically at 12:00 AM midnight. Your checked-in
+                  attendance records stay saved safely in <strong>History</strong>.
                 </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {pastLectures.map((lec) => (
+                <button
+                  type="button"
+                  onClick={() => setTab('history')}
+                  className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
+                >
+                  <History className="w-3.5 h-3.5" />
+                  View Attendance History
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {todayLectures.map((lec) => {
+                  const checked = isCheckedIn(lec.id);
+                  const queued = isQueuedOffline(lec.id);
+                  return (
                     <div
                       key={lec.id}
-                      className="rounded-xl mct-surface p-3.5 flex items-center justify-between gap-2"
+                      className="rounded-2xl mct-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      <div>
-                        <div className="text-xs font-mono text-slate-400">
-                          {lec.lecture_date} • {lec.course_code}
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs font-bold mct-text-primary">
+                            {lec.course_code}
+                          </span>
+                          <span className="text-xs text-slate-400">
+                            {lec.start_time} – {lec.end_time}
+                          </span>
+                          {lec.is_active && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full mct-badge-primary text-[10px] font-bold animate-pulse">
+                              ● OPEN
+                            </span>
+                          )}
                         </div>
-                        <div className="text-sm font-medium text-white">{lec.course_title}</div>
+                        <div className="text-sm font-medium text-white break-words">
+                          {lec.course_title}
+                        </div>
+                        <div className="text-xs text-slate-400 break-words">
+                          {lec.lecturer_name} • {lec.venue_name}
+                        </div>
                       </div>
-                      {isCheckedIn(lec.id) ? (
-                        <span className="text-xs mct-text-primary font-medium">Attended</span>
+                      {checked ? (
+                        <span className="self-start sm:self-center px-3 py-1.5 rounded-lg mct-badge-primary text-xs font-medium shrink-0">
+                          Present
+                        </span>
+                      ) : queued ? (
+                        <span className="self-start sm:self-center inline-flex items-center gap-1 px-3 py-1.5 rounded-lg mct-badge-muted text-xs font-medium shrink-0">
+                          <CloudOff className="w-3.5 h-3.5 mct-text-primary" />
+                          Queued Offline
+                        </span>
+                      ) : lec.is_active ? (
+                        <button
+                          onClick={() => {
+                            setSelectedLecture(lec);
+                            setCheckInError(null);
+                            setCheckInSuccess(null);
+                          }}
+                          className="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 rounded-xl mct-btn-primary text-xs font-semibold shrink-0"
+                        >
+                          Check In
+                        </button>
                       ) : (
-                        <span className="text-xs text-slate-500">Missed</span>
+                        <span className="text-xs text-slate-500 shrink-0">Closed</span>
                       )}
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {todayLectures.length > 0 && (
+              <div className="rounded-xl mct-inset p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
+                <span>
+                  Courses automatically disappear at <strong className="text-slate-200">12:00 AM</strong> each day. Past check-ins remain in History.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTab('history')}
+                  className="mct-text-primary font-semibold hover:underline self-start sm:self-center shrink-0 cursor-pointer"
+                >
+                  Open History →
+                </button>
+              </div>
+            )}
           </div>
         )}
 
