@@ -6,6 +6,7 @@ import type {
   OfflinePendingCheckIn,
   PaymentItem,
   PaymentSubmission,
+  PortalLockdownStatus,
   ProfileChangeRequest,
   SecurityEvent,
   SystemSettings,
@@ -200,6 +201,33 @@ export async function verifyOtpRequest(
   return res;
 }
 
+export async function fetchPortalLockdownStatus(): Promise<{
+  ok: boolean;
+  status?: PortalLockdownStatus;
+}> {
+  try {
+    const res = await apiFetch<{
+      ok: boolean;
+      student_portal_locked?: boolean;
+      student_lockdown_message?: string;
+      student_lockdown_until?: string | null;
+      student_lockdown_started_at?: string | null;
+    }>('/api/portal/status', { method: 'GET' });
+    if (!res.ok) return { ok: false };
+    return {
+      ok: true,
+      status: {
+        student_portal_locked: Boolean(res.student_portal_locked),
+        student_lockdown_message: res.student_lockdown_message || '',
+        student_lockdown_until: res.student_lockdown_until || null,
+        student_lockdown_started_at: res.student_lockdown_started_at || null,
+      },
+    };
+  } catch {
+    return { ok: false };
+  }
+}
+
 export async function fetchPortalSession(
   portal: PortalKind
 ): Promise<{ ok: boolean; user?: UserProfile; state?: AppState; error?: string }> {
@@ -348,6 +376,11 @@ export const EMPTY_APP_STATE: AppState = {
     default_venue: 'MCT Lecture Hall',
     lockout_hours: 6,
     payment_gate_enabled: false,
+    student_portal_locked: false,
+    student_lockdown_message: '',
+    student_lockdown_until: null,
+    student_lockdown_started_at: null,
+    student_lockdown_by: null,
   },
 };
 

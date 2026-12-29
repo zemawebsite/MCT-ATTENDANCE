@@ -169,6 +169,28 @@ async function getSettings(db) {
   const rows = await db.prepare('SELECT key, value FROM system_settings').all();
   const s = {};
   for (const r of rows.results || []) s[r.key] = r.value;
+
+  let portalLocked = s.student_portal_locked === 'true';
+  let lockdownMessage = s.student_lockdown_message || '';
+  let lockdownUntil = s.student_lockdown_until || null;
+  let lockdownStartedAt = s.student_lockdown_started_at || null;
+  let lockdownBy = s.student_lockdown_by || null;
+
+  // Automatic scheduled unlock if Admin configured an expected resume time that has now passed
+  if (portalLocked && lockdownUntil) {
+    const untilMs = new Date(lockdownUntil).getTime();
+    if (!Number.isNaN(untilMs) && Date.now() >= untilMs) {
+      portalLocked = false;
+      lockdownUntil = null;
+      await db.batch([
+        db.prepare("INSERT INTO system_settings (key, value, updated_at) VALUES ('student_portal_locked', 'false', datetime('now')) ON CONFLICT(key) DO UPDATE SET value='false', updated_at=datetime('now')"),
+        db.prepare("INSERT INTO system_settings (key, value, updated_at) VALUES ('student_lockdown_until', '', datetime('now')) ON CONFLICT(key) DO UPDATE SET value='', updated_at=datetime('now')"),
+        db.prepare("INSERT INTO security_events (id, fingerprint, attempted_email, event_type, details) VALUES (?1, 'SYSTEM', 'system', 'portal_auto_unlocked', ?2)")
+          .bind('sec-unlock-' + Date.now(), 'Student Portal (MCT AS) automatically unlocked after scheduled maintenance timer elapsed.')
+      ]);
+    }
+  }
+
   return {
     super_admin_email: s.super_admin_email || 'wisdomnwajiaku2007@gmail.com',
     default_lat: parseFloat(s.default_lat || '6.3106'),
@@ -177,7 +199,23 @@ async function getSettings(db) {
     default_venue: s.default_venue || 'MCT Lecture Hall',
     lockout_hours: parseInt(s.lockout_hours || '6', 10),
     payment_gate_enabled: s.payment_gate_enabled === 'true',
+    student_portal_locked: portalLocked,
+    student_lockdown_message: lockdownMessage,
+    student_lockdown_until: lockdownUntil || null,
+    student_lockdown_started_at: lockdownStartedAt || null,
+    student_lockdown_by: lockdownBy || null,
   };
+}
+
+function buildStudentLockdownError(settings) {
+  return json({
+    ok: false,
+    portalLocked: true,
+    lockdownMessage: settings.student_lockdown_message || '',
+    lockdownUntil: settings.student_lockdown_until || null,
+    lockdownStartedAt: settings.student_lockdown_started_at || null,
+    error: settings.student_lockdown_message || 'The student portal is currently locked.',
+  }, 503);
 }
 
 async function rebuildCourseStorage(db, courseCode) {
@@ -227,8 +265,22 @@ export default {
         });
       }
 
+      if (path === '/api/portal/status' && request.method === 'GET') {
+        const s = await getSettings(env.DB);
+        return json({
+          ok: true,
+          student_portal_locked: s.student_portal_locked,
+          student_lockdown_message: s.student_portal_locked ? s.student_lockdown_message : '',
+          student_lockdown_until: s.student_portal_locked ? s.student_lockdown_until : null,
+          student_lockdown_started_at: s.student_portal_locked ? s.student_lockdown_started_at : null,
+          server_time: new Date().toISOString(),
+        });
+      }
+
       // 0. VERIFY REG NUMBER ONLY (Step 1 of Student Sign-Up â€” confirms Reg No & returns official name)
       if (path === '/api/auth/check-reg' && request.method === 'POST') {
+        const lockCfg = await getSettings(env.DB);
+        if (lockCfg.student_portal_locked) return buildStudentLockdownError(lockCfg);
         const body = await request.json();
         const normReg = normalizeReg(body.regNo);
         if (!normReg || normReg.length < 10) {
@@ -257,6 +309,10 @@ export default {
         const email = String(body.email || '').trim().toLowerCase();
         const password = String(body.password || '');
         const portal = String(body.portal || 'student');
+        if (portal === 'student') {
+          const lockCfg = await getSettings(env.DB);
+          if (lockCfg.student_portal_locked) return buildStudentLockdownError(lockCfg);
+        }
         const fpHash = String(body.device_fingerprint || '');
         const fpShort = String(body.device_short_id || fpHash.slice(0, 8).toUpperCase());
         const fpLabel = String(body.device_label || 'Registered Device');
@@ -346,52 +402,7 @@ export default {
           }
 
           if (!user.device_fingerprint || !user.bound_ip) {
-            const isFirstBind = !user.device_fingerprint && Boolean(fpHash);
-            await env.DB.prepare('UPDATE users SET device_fingerprint = COALESCE(device_fingerprint, ?1), device_label = COALESCE(device_label, ?2), bound_ip = COALESCE(bound_ip, ?3) WHERE id = ?4')
-              .bind(fpHash || null, fpLabel, clientIp, user.id).run();
-            user.device_fingerprint = user.device_fingerprint || fpHash;
-            user.device_label = user.device_label || fpLabel;
-            user.bound_ip = user.bound_ip || clientIp;
-
-            if (isFirstBind) {
-              const shortId = fpShort || ('DEV-' + fpHash.slice(0, 8).toUpperCase());
-              await env.DB.prepare('INSERT INTO security_events (id, fingerprint, owner_user_id, owner_name, attempted_email, event_type, details) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
-                .bind('sec-auth-' + Date.now(), shortId, user.id, user.full_name, user.email, 'device_authenticated',
-                  (user.role === 'cr' ? '[Course Rep] ' : '') + user.full_name + ' (' + (user.reg_no || user.role.toUpperCase()) + ' â€¢ ' + user.email + ') authenticated "' + fpLabel + '" [ID: ' + shortId + ' â€¢ IP: ' + clientIp + ']')
-                .run();
-            }
-          }
-        }
-
-        const token = await createSessionToken(user, secret);
-        return json({ ok: true, token, user: sanitizeUser(user) });
-      }
-
-      // 2. SIGN-UP (Strictly Reg-Number Verified + IP & Device Anti-Proxy Check + 5-Minute OTP)
-      if (path === '/api/auth/signup' && request.method === 'POST') {
-        const body = await request.json();
-        const normReg = normalizeReg(body.regNo);
-        const email = String(body.email || '').trim().toLowerCase();
-        const phone = String(body.phone || '').trim();
-        const password = String(body.password || '');
-        const fpHash = String(body.device_fingerprint || '');
-        const fpShort = String(body.device_short_id || fpHash.slice(0, 8).toUpperCase());
-        const fpLabel = String(body.device_label || 'Registered Device');
-
-        if (!normReg || normReg.length < 10) {
-          return json({ ok: false, error: 'Enter your complete MCT Registration Number (e.g., 2025030221234).' }, 400);
-        }
-        if (password.length < 6) {
-          return json({ ok: false, error: 'Password must be at least 6 characters.' }, 400);
-        }
-
-        const wl = await env.DB.prepare("SELECT * FROM master_whitelist WHERE REPLACE(REPLACE(REPLACE(UPPER(reg_no), ' ', ''), '/', ''), '-', '') = ?1")
-          .bind(normReg).first();
-        if (!wl) {
-          return json({ ok: false, error: 'Registration Number not found in the MCT Master Whitelist. Contact your Course Rep to be added.' }, 404);
-        }
-        if (wl.needs_reg_update) {
-          return json({ ok: false, error: 'Your Registration Number is flagged on the roster (' + (wl.flag_reason || 'incomplete') + '). Pl
+            const isFi
 
 --- TRUNCATED ---
-Response was ~13,097 tokens (limit: 6,000). Use more specific queries to reduce response size.
+Response was ~18,120 tokens (limit: 6,000). Use more specific queries to reduce response size.

@@ -161,7 +161,11 @@ export interface SecurityEvent {
     | 'device_mismatch'
     | 'device_unbound'
     | 'lockout_cleared'
-    | 'duplicate_receipt_attempt';
+    | 'duplicate_receipt_attempt'
+    | 'portal_locked'
+    | 'portal_lockdown_updated'
+    | 'portal_unlocked'
+    | 'portal_auto_unlocked';
   lockout_until?: string | null;
   details: string;
   created_at: string;
@@ -175,4 +179,16 @@ export interface SystemSettings {
   default_venue: string;
   lockout_hours: number;
   payment_gate_enabled: boolean;
+  student_portal_locked?: boolean;
+  student_lockdown_message?: string;
+  student_lockdown_until?: string | null;
+  student_lockdown_started_at?: string | null;
+  student_lockdown_by?: string | null;
+}
+
+export interface PortalLockdownStatus {
+  student_portal_locked: boolean;
+  student_lockdown_message: string;
+  student_lockdown_until: string | null;
+  student_lockdown_started_at: string | null;
 }

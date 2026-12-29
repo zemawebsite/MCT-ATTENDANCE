@@ -14,6 +14,7 @@ import {
   FileText,
   FolderOpen,
   KeyRound,
+  Lock,
   LogOut,
   MapPin,
   Power,
@@ -68,6 +69,7 @@ import {
   markPortalInstalled,
 } from '../lib/pwa';
 import type { Lecture, UserProfile, WhitelistStudent } from '../types';
+import { AdminLockdownPanel } from './AdminLockdownPanel';
 import { StaffPaymentsPanel } from './StaffPaymentsPanel';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -151,6 +153,18 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           'notify'
         );
         setToast(`Device Verified: ${latest.owner_name || 'Student'}`);
+      } else if (
+        latest?.event_type === 'portal_locked' ||
+        latest?.event_type === 'portal_lockdown_updated' ||
+        latest?.event_type === 'portal_unlocked' ||
+        latest?.event_type === 'portal_auto_unlocked'
+      ) {
+        sendLiveNotification(
+          `${appShortName} — Student Portal Status`,
+          latest.details,
+          latest.event_type === 'portal_locked' ? 'alert' : 'notify'
+        );
+        setToast(latest.details);
       } else {
         sendLiveNotification(
           `${appShortName} Security Alert`,
@@ -625,6 +639,61 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       )}
 
       <div className="max-w-6xl mx-auto px-4 py-5 space-y-5">
+        {/* Global Live Student Portal Lockdown Status Banner (Actionable for Admin, Informative for CR) */}
+        {state.settings.student_portal_locked && (
+          <div className="rounded-2xl bg-rose-950/50 border border-rose-500/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 flex items-center justify-center shrink-0 mt-0.5">
+                <Lock className="w-4 h-4" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-rose-300">
+                  Student Portal (MCT AS) Is Currently Locked Down
+                </div>
+                <p className="text-xs text-rose-100 whitespace-pre-wrap">
+                  Notice shown to students: &ldquo;{state.settings.student_lockdown_message}&rdquo;
+                </p>
+                {state.settings.student_lockdown_until && (
+                  <p className="text-[11px] text-amber-300">
+                    Scheduled auto-unlock:{' '}
+                    {new Date(state.settings.student_lockdown_until).toLocaleString()}
+                  </p>
+                )}
+              </div>
+            </div>
+            {isSuperAdmin && (
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setTab('admin')}
+                  className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-white"
+                >
+                  Edit Notice
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void runAction(
+                      {
+                        action: 'set_portal_lockdown',
+                        locked: false,
+                        message: '',
+                        unlock_at: null,
+                      },
+                      'Student Portal (MCT AS) unlocked and back online!',
+                      'toggle_on'
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                >
+                  <Unlock className="w-3.5 h-3.5" />
+                  Unlock Now
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Smart Setup Bar: Disappears automatically once BOTH Install and Sound/Notifications are enabled */}
         {(!isInstalled || !notifySetupDone) && (
           <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1576,6 +1645,14 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         {/* TAB 5: SUPER ADMIN GOVERNANCE & SYSTEM SETTINGS */}
         {tab === 'admin' && isSuperAdmin && (
           <div className="space-y-5">
+            {/* Student Portal Lockdown & Maintenance Shutdown Command Center */}
+            <AdminLockdownPanel
+              settings={state.settings}
+              activeLectureCount={state.lectures.filter((l) => l.is_active).length}
+              securityEvents={state.securityEvents}
+              runAction={runAction}
+            />
+
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* All Accounts & Role Management */}
               <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">

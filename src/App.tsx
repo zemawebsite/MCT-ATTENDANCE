@@ -4,8 +4,10 @@ import { MandatoryInstallGate } from './components/MandatoryInstallGate';
 import { SplashReveal } from './components/MorphingWaveHeader';
 import { StaffDashboard } from './components/StaffDashboard';
 import { StudentDashboard } from './components/StudentDashboard';
+import { StudentLockdownScreen } from './components/StudentLockdownScreen';
 import {
   EMPTY_APP_STATE,
+  fetchPortalLockdownStatus,
   fetchPortalSession,
   getAuthToken,
   loadOfflineQueue,
@@ -15,7 +17,7 @@ import {
   type AppState,
   type PortalKind,
 } from './lib/api';
-import type { OfflinePendingCheckIn, UserProfile } from './types';
+import type { OfflinePendingCheckIn, PortalLockdownStatus, UserProfile } from './types';
 
 interface AppProps {
   portal?: PortalKind;
@@ -28,6 +30,7 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
     Boolean(getAuthToken(portal))
   );
   const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [lockdownStatus, setLockdownStatus] = useState<PortalLockdownStatus | null>(null);
   const [offlineQueue, setOfflineQueue] = useState<OfflinePendingCheckIn[]>(() =>
     loadOfflineQueue()
   );
@@ -50,11 +53,23 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
     };
   }, []);
 
+  const checkStudentLockdown = useCallback(async () => {
+    if (portal !== 'student') return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const res = await fetchPortalLockdownStatus();
+    if (res.ok && res.status) {
+      setLockdownStatus(res.status);
+    }
+  }, [portal]);
+
   const refreshSession = useCallback(async () => {
     const token = getAuthToken(portal);
     if (!token) {
       setCurrentUser(null);
       setBootstrapping(false);
+      if (portal === 'student') {
+        await checkStudentLockdown();
+      }
       return;
     }
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -66,27 +81,52 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
       if (res.ok && res.user && res.state && res.user.role === portal) {
         setCurrentUser(res.user);
         setState(res.state);
+        if (portal === 'student') {
+          setLockdownStatus({
+            student_portal_locked: Boolean(res.state.settings.student_portal_locked),
+            student_lockdown_message: res.state.settings.student_lockdown_message || '',
+            student_lockdown_until: res.state.settings.student_lockdown_until || null,
+            student_lockdown_started_at: res.state.settings.student_lockdown_started_at || null,
+          });
+        }
       } else {
         setAuthToken(portal, null);
         setCurrentUser(null);
+        if (portal === 'student') {
+          await checkStudentLockdown();
+        }
       }
     } catch {
       // Keep current in-memory state if temporarily offline
     } finally {
       setBootstrapping(false);
     }
-  }, [portal]);
+  }, [portal, checkStudentLockdown]);
 
-  // Initial session hydration + live 8s polling while signed in
+  // Initial hydration + live 8s polling (both signed-in session AND logged-out student lockdown checks!)
   useEffect(() => {
     void refreshSession();
     const timer = window.setInterval(() => {
       if (getAuthToken(portal)) {
         void refreshSession();
+      } else if (portal === 'student') {
+        void checkStudentLockdown();
       }
     }, 8000);
-    return () => window.clearInterval(timer);
-  }, [portal, refreshSession]);
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        if (getAuthToken(portal)) void refreshSession();
+        else if (portal === 'student') void checkStudentLockdown();
+      }
+    };
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [portal, refreshSession, checkStudentLockdown]);
 
   const syncOfflineCheckIns = useCallback(async () => {
     const queue = loadOfflineQueue();
@@ -156,38 +196,53 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
     );
   }
 
+  const isStudentLockedDown =
+    portal === 'student' && Boolean(lockdownStatus?.student_portal_locked);
+
   return (
     <MandatoryInstallGate portal={portal}>
-      <div className="min-h-screen bg-slate-950 text-slate-100">
-        {!currentUser ? (
-          <AuthScreen
-            portal={portal}
-            onAuthenticated={(u) => {
-              setCurrentUser(u);
-              void refreshSession();
-            }}
-          />
-        ) : portal === 'student' ? (
-          <StudentDashboard
-            user={currentUser}
-            state={state}
-            isOnline={isOnline}
-            offlineQueue={offlineQueue}
-            onRefresh={refreshSession}
-            onQueueOffline={handleQueueOffline}
-            onSyncOffline={() => void syncOfflineCheckIns()}
-            onLogout={handleLogout}
-          />
-        ) : (
-          <StaffDashboard
-            portal={portal}
-            user={currentUser}
-            state={state}
-            onRefresh={refreshSession}
-            onLogout={handleLogout}
-          />
-        )}
-      </div>
+      {isStudentLockedDown && lockdownStatus ? (
+        <StudentLockdownScreen
+          status={lockdownStatus}
+          onRecheck={async () => {
+            await checkStudentLockdown();
+            if (getAuthToken('student')) {
+              await refreshSession();
+            }
+          }}
+        />
+      ) : (
+        <div className="min-h-screen bg-slate-950 text-slate-100">
+          {!currentUser ? (
+            <AuthScreen
+              portal={portal}
+              onAuthenticated={(u) => {
+                setCurrentUser(u);
+                void refreshSession();
+              }}
+            />
+          ) : portal === 'student' ? (
+            <StudentDashboard
+              user={currentUser}
+              state={state}
+              isOnline={isOnline}
+              offlineQueue={offlineQueue}
+              onRefresh={refreshSession}
+              onQueueOffline={handleQueueOffline}
+              onSyncOffline={() => void syncOfflineCheckIns()}
+              onLogout={handleLogout}
+            />
+          ) : (
+            <StaffDashboard
+              portal={portal}
+              user={currentUser}
+              state={state}
+              onRefresh={refreshSession}
+              onLogout={handleLogout}
+            />
+          )}
+        </div>
+      )}
     </MandatoryInstallGate>
   );
 };
