@@ -204,34 +204,34 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
   return (
     <div className="space-y-5">
       {/* Top Overview Metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-2xl mct-surface p-4">
-          <div className="text-xs text-slate-400">Published Items</div>
-          <div className="text-2xl font-bold text-white mt-1">{items.length}</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <div className="rounded-2xl mct-surface p-3 sm:p-4 min-w-0">
+          <div className="text-[11px] sm:text-xs text-slate-400 truncate">Published</div>
+          <div className="text-xl sm:text-2xl font-bold text-white mt-0.5 sm:mt-1">{items.length}</div>
+          <div className="hidden sm:block text-[11px] text-slate-500 mt-0.5">
             {items.filter((i) => i.is_active).length} open for payment
           </div>
         </div>
-        <div className="rounded-2xl mct-surface p-4">
-          <div className="text-xs text-slate-400">Awaiting Verification</div>
-          <div className={`text-2xl font-bold mt-1 ${needsReviewCount > 0 ? 'mct-text-primary' : 'text-white'}`}>
+        <div className="rounded-2xl mct-surface p-3 sm:p-4 min-w-0">
+          <div className="text-[11px] sm:text-xs text-slate-400 truncate">Pending Review</div>
+          <div className={`text-xl sm:text-2xl font-bold mt-0.5 sm:mt-1 ${needsReviewCount > 0 ? 'mct-text-primary' : 'text-white'}`}>
             {needsReviewCount}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Pending + NIP delay</div>
+          <div className="hidden sm:block text-[11px] text-slate-500 mt-0.5">Pending + NIP delay</div>
         </div>
-        <div className="rounded-2xl mct-surface p-4">
-          <div className="text-xs text-slate-400">Verified Receipts</div>
-          <div className="text-2xl font-bold text-white mt-1">
+        <div className="rounded-2xl mct-surface p-3 sm:p-4 min-w-0">
+          <div className="text-[11px] sm:text-xs text-slate-400 truncate">Verified</div>
+          <div className="text-xl sm:text-2xl font-bold text-white mt-0.5 sm:mt-1">
             {submissions.filter((s) => s.status === 'approved').length}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">SHA-256 duplicate-checked</div>
+          <div className="hidden sm:block text-[11px] text-slate-500 mt-0.5">SHA-256 checked</div>
         </div>
-        <div className="rounded-2xl mct-surface p-4">
-          <div className="text-xs text-slate-400">Verified Total</div>
-          <div className="text-xl font-bold font-mono mct-text-primary mt-1">
+        <div className="rounded-2xl mct-surface p-3 sm:p-4 min-w-0">
+          <div className="text-[11px] sm:text-xs text-slate-400 truncate">Verified Total</div>
+          <div className="text-base sm:text-xl font-bold font-mono mct-text-primary mt-1 truncate">
             {formatNaira(approvedTotalNgn)}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Approved transfers</div>
+          <div className="hidden sm:block text-[11px] text-slate-500 mt-0.5">Approved transfers</div>
         </div>
       </div>
 
@@ -299,15 +299,15 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                 min={50}
                 value={amountNgn}
                 onChange={(e) => setAmountNgn(e.target.value)}
-                placeholder="Price in Naira (₦)"
-                className="px-3.5 py-2 rounded-xl mct-input text-xs font-mono"
+                placeholder="Price (₦)"
+                className="w-full min-w-0 px-3 py-2.5 rounded-xl mct-input text-xs font-mono"
               />
               <input
                 type="date"
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
                 title="Optional payment deadline"
-                className="px-3.5 py-2 rounded-xl mct-input text-xs text-slate-300"
+                className="w-full min-w-0 px-3 py-2.5 rounded-xl mct-input text-xs text-slate-300"
               />
             </div>
 
@@ -316,15 +316,15 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                 required
                 value={bankName}
                 onChange={(e) => setBankName(e.target.value)}
-                placeholder="Bank Name (e.g. OPay / UBA)"
-                className="px-3.5 py-2 rounded-xl mct-input text-xs"
+                placeholder="Bank (OPay/UBA)"
+                className="w-full min-w-0 px-3 py-2.5 rounded-xl mct-input text-xs"
               />
               <input
                 required
                 value={accountNumber}
                 onChange={(e) => setAccountNumber(e.target.value)}
-                placeholder="10-Digit Account No."
-                className="px-3.5 py-2 rounded-xl mct-input text-xs font-mono"
+                placeholder="10-Digit Acct"
+                className="w-full min-w-0 px-3 py-2.5 rounded-xl mct-input text-xs font-mono"
               />
             </div>
 
@@ -409,17 +409,17 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                               `${item.is_active ? 'Closed' : 'Re-opened'} "${item.title}".`
                             )
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg mct-btn-ghost text-[11px]"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg mct-btn-ghost text-[11px] font-medium"
                         >
                           <Power className="w-3 h-3" />
-                          {item.is_active ? 'Close Collection' : 'Re-open'}
+                          {item.is_active ? 'Close' : 'Re-open'}
                         </button>
 
                         <button
                           type="button"
                           disabled={itemSubs.length === 0}
                           onClick={() => exportPaymentSubmissionsCsv(item.title, itemSubs)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg mct-btn-tinted text-[11px] font-semibold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg mct-btn-tinted text-[11px] font-semibold"
                         >
                           <FileSpreadsheet className="w-3 h-3" />
                           CSV
@@ -437,7 +437,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                               isSuperAdmin ? 'amber' : 'sky'
                             )
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg mct-btn-primary text-[11px] font-semibold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg mct-btn-primary text-[11px] font-semibold"
                         >
                           <FileText className="w-3 h-3" />
                           PDF
@@ -458,7 +458,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                             );
                           }}
                           title={`Delete "${item.title}"`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg mct-btn-danger text-[11px] font-semibold ml-auto"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg mct-btn-danger text-[11px] font-semibold sm:ml-auto"
                         >
                           <Trash2 className="w-3 h-3" />
                           Delete
@@ -526,33 +526,35 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
           </div>
 
           {/* Filter Pills + Item Dropdown + Search */}
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: 'needs_review', label: `Needs Review (${needsReviewCount})` },
-                { id: 'approved', label: 'Approved' },
-                { id: 'rejected', label: 'Rejected' },
-                { id: 'all', label: 'All' },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setStatusFilter(f.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
-                  statusFilter === f.id ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto mct-no-scrollbar pb-0.5 sm:flex-wrap">
+              {(
+                [
+                  { id: 'needs_review', label: `Needs Review (${needsReviewCount})` },
+                  { id: 'approved', label: 'Approved' },
+                  { id: 'rejected', label: 'Rejected' },
+                  { id: 'all', label: 'All' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setStatusFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 ${
+                    statusFilter === f.id ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
 
             <select
               value={itemFilter}
               onChange={(e) => setItemFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-xl mct-input text-xs ml-auto"
+              className="w-full sm:w-auto px-3 py-2 rounded-xl mct-input text-xs"
             >
-              <option value="all">All Items</option>
+              <option value="all">All Payment Items</option>
               {items.map((it) => (
                 <option key={it.id} value={it.id}>
                   {it.course_code ? `${it.course_code} — ` : ''}
@@ -602,7 +604,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-2 flex-wrap shrink-0">
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                             sub.status === 'approved'
@@ -633,13 +635,13 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
 
                     {/* Transfer Metadata Box */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-lg bg-white/[0.03] border border-white/5 text-[11px]">
-                      <div>
-                        <span className="text-slate-500">Sender Name: </span>
+                      <div className="min-w-0 break-words">
+                        <span className="text-slate-500">Sender: </span>
                         <strong className="text-slate-200">{sub.sender_name}</strong>
                       </div>
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="truncate">
-                          <span className="text-slate-500">Ref / Session ID: </span>
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <div className="min-w-0 truncate">
+                          <span className="text-slate-500">Ref: </span>
                           <strong className="font-mono mct-text-primary">
                             {sub.transaction_ref}
                           </strong>
@@ -647,7 +649,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleCopyRef(sub.id, sub.transaction_ref)}
-                          className="text-slate-400 hover:text-white shrink-0 cursor-pointer"
+                          className="text-slate-400 hover:text-white shrink-0 p-1 cursor-pointer"
                           title="Copy Session ID"
                         >
                           {copiedRefId === sub.id ? (
@@ -667,33 +669,33 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                           setReviewNotes((prev) => ({ ...prev, [sub.id]: e.target.value }))
                         }
                         placeholder="Optional note / rejection reason..."
-                        className="flex-1 px-3 py-1.5 rounded-lg mct-input text-xs"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-lg mct-input text-xs"
                       />
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="grid grid-cols-3 sm:flex items-center gap-1.5 w-full sm:w-auto shrink-0">
                         <button
                           type="button"
                           onClick={() => void handleReview(sub, 'approved')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg mct-btn-primary font-semibold"
+                          className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg mct-btn-primary text-[11px] sm:text-xs font-semibold"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Approve
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Approve</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleReview(sub, 'under_review')}
                           title="Mark Under Review (NIP Bank Delay)"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg mct-btn-tinted font-semibold"
+                          className="inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-lg mct-btn-tinted text-[11px] sm:text-xs font-semibold"
                         >
-                          <Clock className="w-3.5 h-3.5" />
-                          NIP Hold
+                          <Clock className="w-3.5 h-3.5 shrink-0" />
+                          <span>Hold</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleReview(sub, 'rejected')}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg mct-btn-danger font-semibold"
+                          className="inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-lg mct-btn-danger text-[11px] sm:text-xs font-semibold"
                         >
-                          <XCircle className="w-3.5 h-3.5" />
-                          Reject
+                          <XCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>Reject</span>
                         </button>
                       </div>
                     </div>
@@ -707,17 +709,17 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
 
       {/* PRIVATE RECEIPT INSPECTION LIGHTBOX MODAL */}
       {activeReceipt && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-2xl mct-surface p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-4">
+          <div className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl mct-surface p-4 sm:p-5 space-y-3.5">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-white">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-white truncate">
                   {activeReceipt.sub.full_name} ({activeReceipt.sub.reg_no})
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-400 break-words">
                   {activeReceipt.itemTitle} • Sender:{' '}
                   <strong className="text-white">{activeReceipt.sub.sender_name}</strong> • Ref:{' '}
-                  <span className="font-mono mct-text-primary">
+                  <span className="font-mono mct-text-primary break-all">
                     {activeReceipt.sub.transaction_ref}
                   </span>
                 </p>
@@ -725,33 +727,33 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveReceipt(null)}
-                className="p-1.5 rounded-lg mct-btn-ghost"
+                className="p-1.5 rounded-lg mct-btn-ghost shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="max-h-[64vh] overflow-auto rounded-xl mct-inset p-2 flex items-center justify-center">
+            <div className="max-h-[55dvh] sm:max-h-[62vh] overflow-auto rounded-xl mct-inset p-2 flex items-center justify-center">
               {activeReceipt.mime === 'application/pdf' ? (
                 <iframe
                   src={activeReceipt.dataUrl}
                   title="Student Receipt PDF"
-                  className="w-full h-[60vh] rounded"
+                  className="w-full h-[52dvh] sm:h-[58vh] rounded"
                 />
               ) : (
                 <img
                   src={activeReceipt.dataUrl}
                   alt="Student Payment Receipt"
-                  className="max-w-full max-h-[60vh] object-contain rounded"
+                  className="max-w-full max-h-[52dvh] sm:max-h-[58vh] object-contain rounded"
                 />
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2">
+            <div className="grid grid-cols-1 sm:flex sm:items-center sm:justify-end gap-2">
               <button
                 type="button"
                 onClick={() => void handleReview(activeReceipt.sub, 'approved')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl mct-btn-primary text-xs font-semibold"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 Approve Receipt
@@ -759,7 +761,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => void handleReview(activeReceipt.sub, 'under_review')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
               >
                 <Clock className="w-4 h-4" />
                 Under Review (NIP Delay)
@@ -767,7 +769,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => void handleReview(activeReceipt.sub, 'rejected')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-danger text-xs font-semibold"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl mct-btn-danger text-xs font-semibold"
               >
                 <XCircle className="w-4 h-4" />
                 Reject

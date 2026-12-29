@@ -167,7 +167,7 @@ export const AdminTrashPanel: React.FC<AdminTrashPanelProps> = ({
 
       {/* Category Filter Pills + Search */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1.5 overflow-x-auto mct-no-scrollbar pb-0.5 lg:flex-wrap">
           {(
             [
               { id: 'all', label: `All (${counts.all})` },
@@ -182,7 +182,7 @@ export const AdminTrashPanel: React.FC<AdminTrashPanelProps> = ({
               key={f.id}
               type="button"
               onClick={() => setTypeFilter(f.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 ${
                 typeFilter === f.id ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
               }`}
             >
@@ -237,12 +237,12 @@ export const AdminTrashPanel: React.FC<AdminTrashPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto sm:shrink-0">
                   <button
                     type="button"
                     disabled={isBusy}
                     onClick={() => void handleRestore(item)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg mct-btn-primary text-xs font-semibold"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg mct-btn-primary text-xs font-semibold"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Restore
@@ -251,10 +251,10 @@ export const AdminTrashPanel: React.FC<AdminTrashPanelProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => void handlePermanentDelete(item)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg mct-btn-danger text-xs font-semibold"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg mct-btn-danger text-xs font-semibold"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    Permanent Delete
+                    Delete Forever
                   </button>
                 </div>
               </div>

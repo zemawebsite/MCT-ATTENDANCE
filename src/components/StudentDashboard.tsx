@@ -554,9 +554,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {tab === 'home' && (
           <div className="space-y-5">
             {/* Greeting Hero */}
-            <div className="rounded-2xl mct-surface-hero p-5 space-y-4">
+            <div className="rounded-2xl mct-surface-hero p-4 sm:p-5 space-y-3.5">
               <div>
-                <h1 className="text-2xl font-bold text-white tracking-tight">
+                <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
                   {getGreeting()}, {firstName}
                 </h1>
                 <p className="text-xs text-slate-400 mt-1">
@@ -568,20 +568,29 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   })}
                 </p>
               </div>
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-xl mct-inset p-3">
-                  <div className="text-[11px] text-slate-400">Today's Classes</div>
-                  <div className="text-xl font-bold text-white mt-0.5">{todayLectures.length}</div>
+              <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+                <div className="rounded-xl mct-inset p-2.5 sm:p-3 min-w-0">
+                  <div className="text-[10.5px] sm:text-[11px] text-slate-400 truncate">
+                    <span className="sm:hidden">Today</span>
+                    <span className="hidden sm:inline">Today's Classes</span>
+                  </div>
+                  <div className="text-lg sm:text-xl font-bold text-white mt-0.5">{todayLectures.length}</div>
                 </div>
-                <div className="rounded-xl mct-inset p-3">
-                  <div className="text-[11px] text-slate-400">Active Now</div>
-                  <div className="text-xl font-bold mct-text-primary mt-0.5">
+                <div className="rounded-xl mct-inset p-2.5 sm:p-3 min-w-0">
+                  <div className="text-[10.5px] sm:text-[11px] text-slate-400 truncate">
+                    <span className="sm:hidden">Active</span>
+                    <span className="hidden sm:inline">Active Now</span>
+                  </div>
+                  <div className="text-lg sm:text-xl font-bold mct-text-primary mt-0.5">
                     {todayLectures.filter((l) => l.is_active).length}
                   </div>
                 </div>
-                <div className="rounded-xl mct-inset p-3">
-                  <div className="text-[11px] text-slate-400">Total Attended</div>
-                  <div className="text-xl font-bold text-white mt-0.5">{myAttendance.length}</div>
+                <div className="rounded-xl mct-inset p-2.5 sm:p-3 min-w-0">
+                  <div className="text-[10.5px] sm:text-[11px] text-slate-400 truncate">
+                    <span className="sm:hidden">Attended</span>
+                    <span className="hidden sm:inline">Total Attended</span>
+                  </div>
+                  <div className="text-lg sm:text-xl font-bold text-white mt-0.5">{myAttendance.length}</div>
                 </div>
               </div>
             </div>
@@ -689,10 +698,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 return (
                   <div
                     key={lec.id}
-                    className="rounded-2xl mct-surface p-4 flex items-center justify-between gap-3"
+                    className="rounded-2xl mct-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono text-xs font-bold mct-text-primary">
                           {lec.course_code}
                         </span>
@@ -700,13 +709,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           {lec.start_time} – {lec.end_time}
                         </span>
                       </div>
-                      <div className="text-sm font-medium text-white">{lec.course_title}</div>
-                      <div className="text-xs text-slate-400">
+                      <div className="text-sm font-medium text-white break-words">{lec.course_title}</div>
+                      <div className="text-xs text-slate-400 break-words">
                         {lec.lecturer_name} • {lec.venue_name}
                       </div>
                     </div>
                     {checked ? (
-                      <span className="px-3 py-1.5 rounded-lg mct-badge-primary text-xs font-medium">
+                      <span className="self-start sm:self-center px-3 py-1.5 rounded-lg mct-badge-primary text-xs font-medium shrink-0">
                         Present
                       </span>
                     ) : lec.is_active ? (
@@ -716,7 +725,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           setCheckInError(null);
                           setCheckInSuccess(null);
                         }}
-                        className="px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold shrink-0"
+                        className="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 rounded-xl mct-btn-primary text-xs font-semibold shrink-0"
                       >
                         Check In
                       </button>
@@ -1015,8 +1024,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
       {/* Check-In Modal */}
       {selectedLecture && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl mct-surface p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-4">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl mct-surface p-4 sm:p-5 pb-6 sm:pb-5 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <span className="font-mono text-xs mct-text-primary font-bold">

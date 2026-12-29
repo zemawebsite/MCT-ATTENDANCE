@@ -143,7 +143,7 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border p-5 space-y-5 transition-colors ${
+      className={`rounded-2xl border p-4 sm:p-5 space-y-4 sm:space-y-5 transition-colors ${
         isLocked ? 'bg-rose-950/25 border-rose-500/40' : 'mct-surface'
       }`}
     >
@@ -180,7 +180,7 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void handleUnlock()}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl mct-btn-primary text-xs font-bold shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl mct-btn-primary text-xs font-bold shrink-0"
           >
             <Unlock className="w-4 h-4" />
             {busy ? 'Unlocking...' : 'Unlock & Reopen MCT AS'}
@@ -294,7 +294,7 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
             <button
               type="submit"
               disabled={busy || !reason.trim()}
-              className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed ${
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed ${
                 isLocked ? 'mct-btn-primary' : 'mct-btn-danger-solid'
               }`}
             >

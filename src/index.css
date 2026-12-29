@@ -1145,3 +1145,25 @@ html[data-theme="light"] body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--mct-primary);
 }
+
+/* Mobile-First Utilities: clean swipe strips & iOS Safari zoom prevention */
+.mct-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.mct-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  input.mct-input,
+  select.mct-input,
+  textarea.mct-input {
+    font-size: 16px;
+    line-height: 1.35;
+  }
+  button {
+    touch-action: manipulation;
+  }
+}

@@ -183,20 +183,20 @@ export const AdminAuditLogPanel: React.FC<AdminAuditLogPanelProps> = ({
 
       {/* Filter Pills + Search */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1.5 overflow-x-auto mct-no-scrollbar pb-0.5 md:flex-wrap">
           {(
             [
               { id: 'all', label: `All (${events.length})` },
-              { id: 'violations', label: 'Anti-Proxy Violations' },
-              { id: 'devices', label: 'Device Events' },
-              { id: 'lockdown', label: 'Portal Lockdown' },
+              { id: 'violations', label: 'Violations' },
+              { id: 'devices', label: 'Devices' },
+              { id: 'lockdown', label: 'Lockdown' },
             ] as const
           ).map((f) => (
             <button
               key={f.id}
               type="button"
               onClick={() => setFilter(f.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 ${
                 filter === f.id ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
               }`}
             >
@@ -217,7 +217,7 @@ export const AdminAuditLogPanel: React.FC<AdminAuditLogPanelProps> = ({
       </div>
 
       {/* Top Pagination Summary */}
-      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 border-y border-white/10 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 border-y border-white/10 py-2">
         <span>
           Showing <strong className="text-white">{startNum}–{endNum}</strong> of{' '}
           <strong className="text-white">{filtered.length}</strong> entries • Page{' '}

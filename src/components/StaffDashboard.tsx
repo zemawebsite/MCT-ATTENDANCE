@@ -773,13 +773,13 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl mct-btn-primary text-xs font-semibold shadow-2xl flex items-center gap-2 pointer-events-none">
+        <div className="fixed bottom-4 inset-x-3.5 sm:inset-x-auto sm:bottom-5 sm:right-5 z-50 sm:max-w-sm px-4 py-3 rounded-xl mct-btn-primary text-xs font-semibold shadow-2xl flex items-center gap-2 pointer-events-none">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{toast}</span>
+          <span className="min-w-0 break-words">{toast}</span>
         </div>
       )}
 
-      <div className="max-w-6xl mx-auto px-4 py-5 space-y-5">
+      <div className="max-w-6xl mx-auto px-3.5 sm:px-4 py-4 sm:py-5 space-y-4 sm:space-y-5">
         {/* Global Live Student Portal Lockdown Status Banner (Actionable for Admin, Informative for CR) */}
         {state.settings.student_portal_locked && (
           <div className="rounded-2xl bg-rose-950/45 border border-rose-500/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -871,42 +871,42 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           </div>
         )}
 
-        {/* Top Metrics */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="rounded-2xl mct-surface p-4">
-            <div className="text-xs text-slate-400">Master Whitelist</div>
-            <div className="text-2xl font-bold text-white mt-1">{state.whitelist.length}</div>
-            <div className={`text-[11px] mt-0.5 ${flaggedCount > 0 ? 'text-rose-400' : 'text-slate-500'}`}>
+        {/* Top Metrics (compact 2x2 on mobile so content sits above the fold) */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="rounded-2xl mct-surface p-3 sm:p-4 min-w-0">
+            <div className="text-[11px] sm:text-xs text-slate-400 truncate">Whitelist</div>
+            <div className="text-xl sm:text-2xl font-bold text-white mt-0.5 sm:mt-1">{state.whitelist.length}</div>
+            <div className={`hidden sm:block text-[11px] mt-0.5 ${flaggedCount > 0 ? 'text-rose-400' : 'text-slate-500'}`}>
               {flaggedCount} flagged for reg fix
             </div>
           </div>
-          <div className="rounded-2xl mct-surface p-4">
-            <div className="text-xs text-slate-400">Active Lectures</div>
-            <div className="text-2xl font-bold mct-text-primary mt-1">
+          <div className="rounded-2xl mct-surface p-3 sm:p-4 min-w-0">
+            <div className="text-[11px] sm:text-xs text-slate-400 truncate">Active Classes</div>
+            <div className="text-xl sm:text-2xl font-bold mct-text-primary mt-0.5 sm:mt-1">
               {state.lectures.filter((l) => l.is_active).length}
             </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
+            <div className="hidden sm:block text-[11px] text-slate-500 mt-0.5">
               {state.lectures.length} total scheduled
             </div>
           </div>
-          <div className="rounded-2xl mct-surface p-4">
-            <div className="text-xs text-slate-400">Total Check-Ins</div>
-            <div className="text-2xl font-bold text-white mt-1">{state.attendance.length}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Online + Offline + Manual</div>
+          <div className="rounded-2xl mct-surface p-3 sm:p-4 min-w-0">
+            <div className="text-[11px] sm:text-xs text-slate-400 truncate">Check-Ins</div>
+            <div className="text-xl sm:text-2xl font-bold text-white mt-0.5 sm:mt-1">{state.attendance.length}</div>
+            <div className="hidden sm:block text-[11px] text-slate-500 mt-0.5">Online + Offline + Manual</div>
           </div>
-          <div className="rounded-2xl mct-surface p-4">
-            <div className="text-xs text-slate-400">Pending Requests</div>
-            <div className={`text-2xl font-bold mt-1 ${pendingReqCount > 0 ? 'mct-text-primary' : 'text-white'}`}>
+          <div className="rounded-2xl mct-surface p-3 sm:p-4 min-w-0">
+            <div className="text-[11px] sm:text-xs text-slate-400 truncate">Requests</div>
+            <div className={`text-xl sm:text-2xl font-bold mt-0.5 sm:mt-1 ${pendingReqCount > 0 ? 'mct-text-primary' : 'text-white'}`}>
               {pendingReqCount}
             </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
+            <div className="hidden sm:block text-[11px] text-slate-500 mt-0.5">
               {state.securityEvents.length} security events
             </div>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {/* Navigation Tabs (clean edge-to-edge swipe strip on mobile, no ugly scrollbar) */}
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto mct-no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0 pb-1 snap-x">
           {(
             [
               { id: 'schedule', label: 'Schedule & Live ON/OFF', icon: CalendarPlus },
@@ -1050,25 +1050,25 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     {gpsLoading ? 'Locating...' : 'Use My GPS'}
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   <input
                     value={gpsLat}
                     onChange={(e) => setGpsLat(e.target.value)}
                     placeholder="Lat"
-                    className="px-2.5 py-1.5 rounded-lg mct-input text-[11px] font-mono"
+                    className="w-full min-w-0 px-2.5 py-2 rounded-lg mct-input text-[11px] font-mono"
                   />
                   <input
                     value={gpsLng}
                     onChange={(e) => setGpsLng(e.target.value)}
                     placeholder="Lng"
-                    className="px-2.5 py-1.5 rounded-lg mct-input text-[11px] font-mono"
+                    className="w-full min-w-0 px-2.5 py-2 rounded-lg mct-input text-[11px] font-mono"
                   />
                   <input
                     type="number"
                     value={radiusM}
                     onChange={(e) => setRadiusM(e.target.value)}
                     placeholder="Radius (m)"
-                    className="px-2.5 py-1.5 rounded-lg mct-input text-[11px] font-mono"
+                    className="w-full min-w-0 col-span-2 sm:col-span-1 px-2.5 py-2 rounded-lg mct-input text-[11px] font-mono"
                   />
                 </div>
               </div>
@@ -1093,8 +1093,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       lec.is_active ? 'mct-surface-hero' : 'mct-surface'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-mono text-xs font-bold mct-text-primary">
                             {lec.course_code}
@@ -1106,17 +1106,17 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                             {count} present
                           </span>
                         </div>
-                        <h3 className="text-sm font-semibold text-white">{lec.course_title}</h3>
-                        <p className="text-xs text-slate-400">
+                        <h3 className="text-sm font-semibold text-white break-words">{lec.course_title}</h3>
+                        <p className="text-xs text-slate-400 break-words">
                           {lec.venue_name} • GPS: {lec.gps_lat.toFixed(4)}, {lec.gps_lng.toFixed(4)}{' '}
                           ({lec.geofence_radius_m}m)
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-2 w-full sm:w-auto sm:shrink-0">
                         <button
                           onClick={() => handleToggleLecture(lec)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${
+                          className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${
                             lec.is_active ? 'mct-btn-danger-solid' : 'mct-btn-primary'
                           }`}
                         >
@@ -1127,7 +1127,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           <button
                             onClick={() => handleDeleteLecture(lec.id)}
                             title="Delete Lecture"
-                            className="p-2 rounded-xl mct-btn-danger"
+                            className="p-2.5 sm:p-2 rounded-xl mct-btn-danger shrink-0"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1136,17 +1136,17 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     </div>
 
                     {lec.is_active && lec.session_pin && (
-                      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl mct-bg-primary-soft border mct-border-primary">
-                        <div className="flex items-center gap-2 text-xs mct-text-primary-soft">
-                          <KeyRound className="w-4 h-4 mct-text-primary" />
-                          <span>Active Class PIN (announce in hall):</span>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl mct-bg-primary-soft border mct-border-primary">
+                        <div className="flex items-center gap-2 flex-wrap text-xs mct-text-primary-soft">
+                          <KeyRound className="w-4 h-4 mct-text-primary shrink-0" />
+                          <span>Active PIN:</span>
                           <strong className="font-mono text-base tracking-widest text-white">
                             {lec.session_pin}
                           </strong>
                         </div>
                         <button
                           onClick={() => handleUpdateLectureGps(lec)}
-                          className="text-[11px] mct-text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                          className="text-[11px] mct-text-primary hover:underline flex items-center gap-1 self-start sm:self-center cursor-pointer"
                         >
                           <Crosshair className="w-3 h-3" />
                           Update Venue GPS
@@ -1248,12 +1248,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             )}
 
             {/* Controls & Exports */}
-            <div className="rounded-2xl mct-surface p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="rounded-2xl mct-surface p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
                 <select
                   value={selectedLectureId}
                   onChange={(e) => setSelectedLectureId(e.target.value)}
-                  className="px-3 py-2 rounded-xl mct-input text-xs"
+                  className="w-full sm:w-auto min-w-0 px-3 py-2 rounded-xl mct-input text-xs"
                 >
                   {state.lectures.map((l) => (
                     <option key={l.id} value={l.id}>
@@ -1262,12 +1262,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   ))}
                 </select>
                 {selectedLecture && (
-                  <>
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2">
                     <button
                       onClick={() =>
                         exportLectureAttendanceCsv(selectedLecture, selectedLectureRecords)
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5" />
                       Lecture CSV
@@ -1281,46 +1281,48 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           isSuperAdmin ? 'amber' : 'sky'
                         )
                       }
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       Lecture PDF
                     </button>
-                  </>
+                  </div>
                 )}
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
                 <input
                   type="date"
                   value={exportDate}
                   onChange={(e) => setExportDate(e.target.value)}
-                  className="px-3 py-2 rounded-xl mct-input text-xs"
+                  className="w-full sm:w-auto min-w-0 px-3 py-2 rounded-xl mct-input text-xs"
                 />
-                <button
-                  onClick={() =>
-                    exportDailyCombinedAttendanceCsv(exportDate, state.lectures, state.attendance)
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  Day CSV
-                </button>
-                <button
-                  onClick={() =>
-                    exportDailyCombinedAttendancePdf(
-                      exportDate,
-                      state.lectures,
-                      state.attendance,
-                      staffDisplayLabel,
-                      isSuperAdmin ? 'amber' : 'sky'
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  Day PDF
-                </button>
+                <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                  <button
+                    onClick={() =>
+                      exportDailyCombinedAttendanceCsv(exportDate, state.lectures, state.attendance)
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    Day CSV
+                  </button>
+                  <button
+                    onClick={() =>
+                      exportDailyCombinedAttendancePdf(
+                        exportDate,
+                        state.lectures,
+                        state.attendance,
+                        staffDisplayLabel,
+                        isSuperAdmin ? 'amber' : 'sky'
+                      )
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Day PDF
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1339,11 +1341,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 </div>
 
                 {/* Single Session vs Multi-Session Course Override Toggle */}
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="grid grid-cols-2 sm:flex items-center gap-1.5 w-full sm:w-auto sm:shrink-0">
                   <button
                     type="button"
                     onClick={() => setOverrideScope('single')}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold ${
+                    className={`px-3 py-2 sm:py-1.5 rounded-xl text-[11px] font-semibold text-center ${
                       overrideScope === 'single' ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
                     }`}
                   >
@@ -1352,11 +1354,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => setOverrideScope('multi')}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold ${
+                    className={`px-3 py-2 sm:py-1.5 rounded-xl text-[11px] font-semibold text-center ${
                       overrideScope === 'multi' ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
                     }`}
                   >
-                    Multi-Session Course
+                    Multi-Session
                   </button>
                 </div>
               </div>
@@ -1912,7 +1914,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                               <input
                                 value={editWlReg}
                                 onChange={(e) => setEditWlReg(e.target.value)}
-                                className="w-40 px-2 py-1 rounded mct-input mct-border-primary mct-text-primary"
+                                className="w-32 sm:w-40 px-2 py-1 rounded mct-input mct-border-primary mct-text-primary"
                               />
                             ) : (
                               <span
@@ -2024,16 +2026,17 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       )}
                       <p className="text-slate-400">Reason: {req.reason}</p>
                       {req.status === 'pending' ? (
-                        <div className="flex gap-2 pt-1">
+                        <div className="grid grid-cols-2 sm:flex gap-2 pt-1">
                           <button
                             onClick={() => handleReviewRequest(req.id, true)}
-                            className="px-3 py-1.5 rounded-lg mct-btn-primary font-semibold"
+                            className="px-3 py-2 sm:py-1.5 rounded-lg mct-btn-primary font-semibold text-center"
                           >
-                            Approve (Keep Device Lock)
+                            <span className="sm:hidden">Approve</span>
+                            <span className="hidden sm:inline">Approve (Keep Device Lock)</span>
                           </button>
                           <button
                             onClick={() => handleReviewRequest(req.id, false)}
-                            className="px-3 py-1.5 rounded-lg mct-btn-danger font-semibold"
+                            className="px-3 py-2 sm:py-1.5 rounded-lg mct-btn-danger font-semibold text-center"
                           >
                             Reject
                           </button>
@@ -2068,7 +2071,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     return (
                       <div
                         key={stu.id}
-                        className="p-3.5 rounded-xl mct-inset flex items-start justify-between gap-2 text-xs"
+                        className="p-3.5 rounded-xl mct-inset flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 text-xs"
                       >
                         <div className="space-y-0.5 min-w-0">
                           <div className="font-semibold text-white truncate flex items-center gap-2">
@@ -2080,9 +2083,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                             )}
                           </div>
                           <div className="text-slate-300 font-mono text-[11px] truncate">
-                            {isCrRow ? 'MCT CR' : stu.reg_no} • {stu.email}
+                            {isCrRow ? 'Course Rep' : stu.reg_no} • {stu.email}
                           </div>
-                          <div className="mct-text-primary text-[11px]">
+                          <div className="mct-text-primary text-[11px] break-words">
                             Device: <strong>{stu.device_label || 'Not bound yet (locks on 1st login)'}</strong>
                           </div>
                           {stu.device_fingerprint && (
@@ -2099,7 +2102,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                         </div>
                         <button
                           onClick={() => handleUnbindDevice(stu)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg mct-btn-tinted font-semibold shrink-0"
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 rounded-lg mct-btn-tinted font-semibold shrink-0"
                         >
                           <Unlock className="w-3.5 h-3.5" />
                           Reset Device
@@ -2190,24 +2193,24 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   className="w-full px-3 py-2 rounded-xl mct-input text-xs"
                 />
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div className="min-w-0">
                   <label className="text-[11px] text-slate-400">Default Lat</label>
                   <input
                     value={defaultLat}
                     onChange={(e) => setDefaultLat(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl mct-input text-xs font-mono"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="text-[11px] text-slate-400">Default Lng</label>
                   <input
                     value={defaultLng}
                     onChange={(e) => setDefaultLng(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl mct-input text-xs font-mono"
                   />
                 </div>
-                <div>
+                <div className="min-w-0 col-span-2 sm:col-span-1">
                   <label className="text-[11px] text-slate-400">Radius (m)</label>
                   <input
                     type="number"
