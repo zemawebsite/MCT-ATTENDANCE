@@ -123,7 +123,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
   const canSeeTab = (tabId: StaffTab): boolean => {
     if (!isSuperAdmin) {
-      return ['schedule', 'attendance', 'payments', 'whitelist', 'requests'].includes(tabId);
+      return ['schedule', 'attendance', 'payments', 'whitelist', 'requests', 'accounts'].includes(
+        tabId
+      );
     }
     if (!isSubAdmin) return true;
     const allowed = user.allowed_tabs || [];
@@ -572,10 +574,13 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   };
 
   const handleDeleteUserAccount = async (targetUser: UserProfile) => {
-    if (!isSuperAdmin || targetUser.id === user.id) return;
+    if (targetUser.id === user.id) return;
+    if (!isSuperAdmin && targetUser.role !== 'student') return;
     await runAction(
       { action: 'delete_user', user_id: targetUser.id },
-      `Moved ${targetUser.full_name}'s account to Trash.`,
+      isSuperAdmin
+        ? `Moved ${targetUser.full_name}'s account to Trash.`
+        : `Removed student account ${targetUser.full_name}.`,
       'alert'
     );
   };
@@ -913,13 +918,13 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               },
               { id: 'whitelist', label: `Whitelist (${state.whitelist.length})`, icon: Users },
               { id: 'requests', label: `Requests & Devices (${pendingReqCount})`, icon: Smartphone },
+              {
+                id: 'accounts' as const,
+                label: `Accounts (${studentAccountsCount})`,
+                icon: UserCheck,
+              },
               ...(isSuperAdmin
                 ? [
-                    {
-                      id: 'accounts' as const,
-                      label: `Accounts (${studentAccountsCount})`,
-                      icon: UserCheck,
-                    },
                     {
                       id: 'audit' as const,
                       label: `Audit Log (${state.securityEvents.length})`,
@@ -2137,11 +2142,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           </div>
         )}
 
-        {/* TAB 5: ACCOUNTS (WITH + CREATE COURSE REP / SUB-ADMIN) */}
-        {tab === 'accounts' && isSuperAdmin && canSeeTab('accounts') && (
+        {/* TAB 5: ACCOUNTS (CR sees Student Accounts; Primary Admin sees + Add Staff & all roles) */}
+        {tab === 'accounts' && canSeeTab('accounts') && (
           <AdminAccountsPanel
             currentUserId={user.id}
             isPrimarySuperAdmin={isPrimarySuperAdmin}
+            isCourseRep={!isSuperAdmin}
             users={state.users}
             onUnbindDevice={(u) => void handleUnbindDevice(u)}
             onDeleteAccount={(u) => void handleDeleteUserAccount(u)}

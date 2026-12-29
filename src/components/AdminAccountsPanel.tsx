@@ -50,6 +50,7 @@ const ALL_TAB_KEYS: AdminTabKey[] = ADMIN_TAB_DEFS.map((t) => t.key);
 interface AdminAccountsPanelProps {
   currentUserId: string;
   isPrimarySuperAdmin: boolean;
+  isCourseRep?: boolean;
   users: UserProfile[];
   onUnbindDevice: (target: UserProfile) => void;
   onDeleteAccount: (target: UserProfile) => void;
@@ -65,6 +66,7 @@ const PAGE_SIZE = 25;
 export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
   currentUserId,
   isPrimarySuperAdmin,
+  isCourseRep = false,
   users,
   onUnbindDevice,
   onDeleteAccount,
@@ -101,6 +103,7 @@ export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return users.filter((u) => {
+      if (isCourseRep && u.role !== 'student') return false;
       if (roleTab === 'student' && u.role !== 'student') return false;
       if (roleTab === 'cr' && u.role !== 'cr') return false;
       if (roleTab === 'sub_admin' && !(u.role === 'super_admin' && u.is_sub_admin)) return false;
@@ -112,7 +115,7 @@ export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
         (u.device_label || '').toLowerCase().includes(q)
       );
     });
-  }, [users, roleTab, search]);
+  }, [users, roleTab, search, isCourseRep]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   useEffect(() => {
@@ -221,55 +224,86 @@ export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
   return (
     <div className="space-y-4">
       {/* Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-2xl mct-surface p-4">
-          <div className="text-xs text-slate-400">Student Accounts</div>
-          <div className="text-2xl font-bold mct-text-primary mt-1">
-            {studentAccounts.length}
+      {isCourseRep ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="rounded-2xl mct-surface p-4">
+            <div className="text-xs text-slate-400">Student Accounts</div>
+            <div className="text-2xl font-bold mct-text-primary mt-1">
+              {studentAccounts.length}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Registered on portal</div>
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">{boundStudents} bound phones</div>
+          <div className="rounded-2xl mct-surface p-4">
+            <div className="text-xs text-slate-400">Bound Student Phones</div>
+            <div className="text-2xl font-bold text-white mt-1">{boundStudents}</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">1-device locked</div>
+          </div>
+          <div className="rounded-2xl mct-surface p-4 col-span-2 sm:col-span-1">
+            <div className="text-xs text-slate-400">Unbound Phones</div>
+            <div className="text-2xl font-bold text-white mt-1">
+              {Math.max(0, studentAccounts.length - boundStudents)}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Locks on next sign-in</div>
+          </div>
         </div>
-        <div className="rounded-2xl mct-surface p-4">
-          <div className="text-xs text-slate-400">Course Reps</div>
-          <div className="text-2xl font-bold text-white mt-1">{crAccounts.length}</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Authorized reps</div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-2xl mct-surface p-4">
+            <div className="text-xs text-slate-400">Student Accounts</div>
+            <div className="text-2xl font-bold mct-text-primary mt-1">
+              {studentAccounts.length}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">{boundStudents} bound phones</div>
+          </div>
+          <div className="rounded-2xl mct-surface p-4">
+            <div className="text-xs text-slate-400">Course Reps</div>
+            <div className="text-2xl font-bold text-white mt-1">{crAccounts.length}</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Authorized reps</div>
+          </div>
+          <div className="rounded-2xl mct-surface p-4">
+            <div className="text-xs text-slate-400">Sub-Admins</div>
+            <div className="text-2xl font-bold text-white mt-1">{subAdminAccounts.length}</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Custom tab access</div>
+          </div>
+          <div className="rounded-2xl mct-surface p-4">
+            <div className="text-xs text-slate-400">Total Accounts</div>
+            <div className="text-2xl font-bold text-white mt-1">{users.length}</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Deleted go to Trash</div>
+          </div>
         </div>
-        <div className="rounded-2xl mct-surface p-4">
-          <div className="text-xs text-slate-400">Sub-Admins</div>
-          <div className="text-2xl font-bold text-white mt-1">{subAdminAccounts.length}</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Custom tab access</div>
-        </div>
-        <div className="rounded-2xl mct-surface p-4">
-          <div className="text-xs text-slate-400">Total Accounts</div>
-          <div className="text-2xl font-bold text-white mt-1">{users.length}</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Deleted go to Trash</div>
-        </div>
-      </div>
+      )}
 
       {/* Sub-Tabs, Search & + Create Account Button */}
       <div className="rounded-2xl mct-surface p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {(
-              [
-                { id: 'student', label: `Students (${studentAccounts.length})` },
-                { id: 'cr', label: `Course Reps (${crAccounts.length})` },
-                { id: 'sub_admin', label: `Sub-Admins (${subAdminAccounts.length})` },
-                { id: 'all', label: `All (${users.length})` },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setRoleTab(t.id)}
-                className={`px-3 py-2 rounded-xl text-xs font-semibold ${
-                  roleTab === t.id ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          {isCourseRep ? (
+            <div className="text-sm font-bold text-white flex items-center gap-2">
+              <UserCheck className="w-4 h-4 mct-text-primary" />
+              Student Accounts ({studentAccounts.length})
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(
+                [
+                  { id: 'student', label: `Students (${studentAccounts.length})` },
+                  { id: 'cr', label: `Course Reps (${crAccounts.length})` },
+                  { id: 'sub_admin', label: `Sub-Admins (${subAdminAccounts.length})` },
+                  { id: 'all', label: `All (${users.length})` },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setRoleTab(t.id)}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold ${
+                    roleTab === t.id ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="flex items-center gap-2">
             <div className="relative flex-1 lg:w-64">
@@ -414,7 +448,9 @@ export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
                         onClick={() => {
                           if (
                             !window.confirm(
-                              `Move "${u.full_name}" (${u.reg_no || u.email}) to Trash? You can restore this account later from the Trash tab.`
+                              isCourseRep
+                                ? `Remove student account "${u.full_name}" (${u.reg_no || u.email})? Admin can restore it later from Trash.`
+                                : `Move "${u.full_name}" (${u.reg_no || u.email}) to Trash? You can restore this account later from the Trash tab.`
                             )
                           ) {
                             return;
