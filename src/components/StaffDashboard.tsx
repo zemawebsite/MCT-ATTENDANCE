@@ -112,9 +112,50 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   onLogout,
 }) => {
   const isSuperAdmin = user.role === 'super_admin';
+  const isSubAdmin = isSuperAdmin && Boolean(user.is_sub_admin);
+  const isPrimarySuperAdmin = isSuperAdmin && !isSubAdmin;
   const appShortName = isSuperAdmin ? 'MCT AD' : 'MCT CR';
-  const staffDisplayLabel = isSuperAdmin ? 'Admin (MCT AD)' : `${user.full_name} (${appShortName})`;
-  const [tab, setTab] = useState<StaffTab>('schedule');
+  const staffDisplayLabel = isPrimarySuperAdmin
+    ? 'Admin (MCT AD)'
+    : isSubAdmin
+    ? `${user.full_name} (Sub-Admin)`
+    : `${user.full_name} (${appShortName})`;
+
+  const canSeeTab = (tabId: StaffTab): boolean => {
+    if (!isSuperAdmin) {
+      return ['schedule', 'attendance', 'payments', 'whitelist', 'requests'].includes(tabId);
+    }
+    if (!isSubAdmin) return true;
+    const allowed = user.allowed_tabs || [];
+    return allowed.includes(tabId);
+  };
+
+  const [tab, setTab] = useState<StaffTab>(() => {
+    if (user.role === 'super_admin' && user.is_sub_admin) {
+      const first = (user.allowed_tabs || [])[0] as StaffTab | undefined;
+      return first || 'schedule';
+    }
+    return 'schedule';
+  });
+
+  // Automatically snap Sub-Admin to their first permitted tab if permissions change live
+  useEffect(() => {
+    if (!canSeeTab(tab)) {
+      const ordered: StaffTab[] = [
+        'schedule',
+        'attendance',
+        'payments',
+        'whitelist',
+        'requests',
+        'accounts',
+        'audit',
+        'admin',
+        'trash',
+      ];
+      const fallback = ordered.find((t) => canSeeTab(t));
+      if (fallback) setTab(fallback);
+    }
+  }, [tab, isSubAdmin, user.allowed_tabs]);
   const [toast, setToast] = useState<string | null>(null);
   const { theme: portalTheme, changeTheme } = usePortalTheme(portal);
   const [notifySetupDone, setNotifySetupDone] = useState<boolean>(() =>
@@ -693,7 +734,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-sm font-bold text-white truncate leading-tight">
-                {isSuperAdmin ? 'Super Admin' : 'Course Rep'}
+                {isPrimarySuperAdmin
+                  ? 'Super Admin'
+                  : isSubAdmin
+                  ? 'Sub-Admin'
+                  : 'Course Rep'}
               </div>
               <p className="text-[11px] text-slate-400 truncate leading-tight mt-0.5">
                 {user.email}
@@ -752,7 +797,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 )}
               </div>
             </div>
-            {isSuperAdmin && (
+            {isSuperAdmin && canSeeTab('admin') && (
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
@@ -893,7 +938,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   ]
                 : []),
             ] as const
-          ).map(({ id, label, icon: Icon }) => (
+          )
+            .filter(({ id }) => canSeeTab(id))
+            .map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setTab(id)}
@@ -2090,18 +2137,20 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           </div>
         )}
 
-        {/* TAB 5: ACCOUNTS (DEDICATED — NO ROLE OVERRIDE) */}
-        {tab === 'accounts' && isSuperAdmin && (
+        {/* TAB 5: ACCOUNTS (WITH + CREATE COURSE REP / SUB-ADMIN) */}
+        {tab === 'accounts' && isSuperAdmin && canSeeTab('accounts') && (
           <AdminAccountsPanel
             currentUserId={user.id}
+            isPrimarySuperAdmin={isPrimarySuperAdmin}
             users={state.users}
             onUnbindDevice={(u) => void handleUnbindDevice(u)}
             onDeleteAccount={(u) => void handleDeleteUserAccount(u)}
+            runAction={runAction}
           />
         )}
 
         {/* TAB 6: AUDIT LOG (DEDICATED — 50 PER PAGE + DELETE TO TRASH) */}
-        {tab === 'audit' && isSuperAdmin && (
+        {tab === 'audit' && isSuperAdmin && canSeeTab('audit') && (
           <AdminAuditLogPanel
             events={state.securityEvents}
             runAction={runAction}
@@ -2109,7 +2158,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         )}
 
         {/* TAB 7: SYSTEM CONTROL (LOCKDOWN & GEOFENCE SETTINGS) */}
-        {tab === 'admin' && isSuperAdmin && (
+        {tab === 'admin' && isSuperAdmin && canSeeTab('admin') && (
           <div className="space-y-5">
             {/* Student Portal Lockdown & Maintenance Shutdown Command Center */}
             <AdminLockdownPanel
@@ -2186,7 +2235,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         )}
 
         {/* TAB 8 (ALWAYS LAST): TRASH BIN — RESTORE OR PERMANENTLY DELETE */}
-        {tab === 'trash' && isSuperAdmin && (
+        {tab === 'trash' && isSuperAdmin && canSeeTab('trash') && (
           <AdminTrashPanel
             items={state.trash || []}
             runAction={runAction}

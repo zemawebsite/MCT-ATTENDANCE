@@ -1,5 +1,16 @@
 export type UserRole = 'student' | 'cr' | 'super_admin';
 
+export type AdminTabKey =
+  | 'schedule'
+  | 'attendance'
+  | 'payments'
+  | 'whitelist'
+  | 'requests'
+  | 'accounts'
+  | 'audit'
+  | 'admin'
+  | 'trash';
+
 export interface WhitelistStudent {
   id: string;
   sn: number;
@@ -22,6 +33,8 @@ export interface UserProfile {
   email: string;
   phone?: string;
   role: UserRole;
+  is_sub_admin?: boolean;
+  allowed_tabs?: AdminTabKey[] | null;
   email_verified: boolean;
   device_fingerprint: string | null;
   device_label?: string | null;
