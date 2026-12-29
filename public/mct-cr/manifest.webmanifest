@@ -4,7 +4,7 @@
   "short_name": "MCT CR",
   "description": "Mechatronics Engineering (MCT) Course Rep Management Console.",
   "theme_color": "#0c4a6e",
-  "background_color": "#030712",
+  "background_color": "#05080f",
   "display": "standalone",
   "orientation": "portrait",
   "scope": "./",

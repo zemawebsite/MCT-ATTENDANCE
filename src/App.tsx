@@ -38,6 +38,13 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
 
+  // Apply the portal's unique signature color theme token to the root HTML element
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.portal = portal;
+    }
+  }, [portal]);
+
   // Auto-reload once when a newer Service Worker takes control
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
@@ -212,7 +219,7 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
           }}
         />
       ) : (
-        <div className="min-h-screen bg-slate-950 text-slate-100">
+        <div className="min-h-screen mct-canvas text-slate-100">
           {!currentUser ? (
             <AuthScreen
               portal={portal}

@@ -1,13 +1,239 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   MCT UNIQUE SIGNATURE COLOR ARCHITECTURE
+   Each standalone web app inherits one refined primary color spectrum
+   over a unified deep obsidian matte surface — zero random rainbow colors.
+   ========================================================================== */
+
+:root,
+[data-portal="student"] {
+  --mct-canvas: #05080f;
+  --mct-surface: #0b111e;
+  --mct-surface-elevated: #101829;
+  --mct-inset: #060a13;
+  --mct-border: rgba(255, 255, 255, 0.08);
+  --mct-border-strong: rgba(255, 255, 255, 0.14);
+
+  /* MCT AS — Signature Viridian Jade */
+  --mct-primary: #0d9468;
+  --mct-primary-hover: #10b981;
+  --mct-primary-deep: #064e3b;
+  --mct-primary-text: #34d399;
+  --mct-primary-text-soft: #a7f3d0;
+  --mct-primary-soft: rgba(16, 185, 129, 0.12);
+  --mct-primary-soft-hover: rgba(16, 185, 129, 0.22);
+  --mct-primary-border: rgba(52, 211, 153, 0.28);
+  --mct-primary-ring: rgba(16, 185, 129, 0.22);
+  --mct-primary-glow: rgba(13, 148, 104, 0.36);
+  --mct-grad-btn: linear-gradient(135deg, #065f46 0%, #0d9468 55%, #14b881 100%);
+  --mct-grad-hero: linear-gradient(140deg, #0b111e 0%, #091817 65%, rgba(6, 78, 59, 0.45) 100%);
+  --mct-ambient: rgba(16, 185, 129, 0.09);
+}
+
+[data-portal="cr"] {
+  /* MCT CR — Signature Precision Cobalt */
+  --mct-primary: #0284c7;
+  --mct-primary-hover: #0ea5e9;
+  --mct-primary-deep: #0c4a6e;
+  --mct-primary-text: #38bdf8;
+  --mct-primary-text-soft: #bae6fd;
+  --mct-primary-soft: rgba(14, 165, 233, 0.13);
+  --mct-primary-soft-hover: rgba(14, 165, 233, 0.23);
+  --mct-primary-border: rgba(56, 189, 248, 0.3);
+  --mct-primary-ring: rgba(14, 165, 233, 0.24);
+  --mct-primary-glow: rgba(2, 132, 199, 0.38);
+  --mct-grad-btn: linear-gradient(135deg, #075985 0%, #0284c7 55%, #0ea5e9 100%);
+  --mct-grad-hero: linear-gradient(140deg, #0b111e 0%, #081829 65%, rgba(12, 74, 110, 0.45) 100%);
+  --mct-ambient: rgba(14, 165, 233, 0.09);
+}
+
+[data-portal="super_admin"] {
+  /* MCT AD — Signature Sovereign Amber-Gold */
+  --mct-primary: #d97706;
+  --mct-primary-hover: #f59e0b;
+  --mct-primary-deep: #78350f;
+  --mct-primary-text: #fbbf24;
+  --mct-primary-text-soft: #fde68a;
+  --mct-primary-soft: rgba(245, 158, 11, 0.13);
+  --mct-primary-soft-hover: rgba(245, 158, 11, 0.23);
+  --mct-primary-border: rgba(251, 191, 36, 0.3);
+  --mct-primary-ring: rgba(245, 158, 11, 0.24);
+  --mct-primary-glow: rgba(217, 119, 6, 0.38);
+  --mct-grad-btn: linear-gradient(135deg, #92400e 0%, #d97706 55%, #f59e0b 100%);
+  --mct-grad-hero: linear-gradient(140deg, #0b111e 0%, #1c1308 65%, rgba(120, 53, 15, 0.45) 100%);
+  --mct-ambient: rgba(245, 158, 11, 0.09);
+}
+
 @layer base {
   html,
   body {
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #020617;
+    background-color: var(--mct-canvas);
     color: #f8fafc;
     -webkit-tap-highlight-color: transparent;
   }
+
+  ::selection {
+    background-color: var(--mct-primary-soft-hover);
+    color: #ffffff;
+  }
+}
+
+/* Unified Architectural Surfaces & Primary-Color Controls */
+.mct-canvas {
+  background-color: var(--mct-canvas);
+  background-image: radial-gradient(ellipse 80% 45% at 50% -10%, var(--mct-ambient) 0%, transparent 72%);
+}
+
+.mct-header {
+  background-color: rgba(5, 8, 15, 0.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--mct-border);
+}
+
+.mct-surface {
+  background-color: var(--mct-surface);
+  border: 1px solid var(--mct-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 10px 30px -15px rgba(0, 0, 0, 0.65);
+}
+
+.mct-surface-hero {
+  background: var(--mct-grad-hero);
+  border: 1px solid var(--mct-primary-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 14px 36px -18px var(--mct-primary-glow);
+}
+
+.mct-inset {
+  background-color: var(--mct-inset);
+  border: 1px solid var(--mct-border);
+}
+
+.mct-input {
+  background-color: var(--mct-inset);
+  border: 1px solid var(--mct-border);
+  color: #f8fafc;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.mct-input::placeholder {
+  color: #64748b;
+}
+.mct-input:focus {
+  outline: none;
+  border-color: var(--mct-primary);
+  box-shadow: 0 0 0 3px var(--mct-primary-ring);
+}
+
+.mct-btn-primary {
+  background: var(--mct-grad-btn);
+  color: #ffffff;
+  border: 1px solid var(--mct-primary-border);
+  box-shadow: 0 8px 22px -8px var(--mct-primary-glow);
+  transition: transform 140ms ease, filter 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+  cursor: pointer;
+}
+.mct-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.09);
+  box-shadow: 0 10px 26px -6px var(--mct-primary-glow);
+}
+.mct-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.mct-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mct-btn-tinted {
+  background-color: var(--mct-primary-soft);
+  color: var(--mct-primary-text);
+  border: 1px solid var(--mct-primary-border);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+  cursor: pointer;
+}
+.mct-btn-tinted:hover:not(:disabled) {
+  background-color: var(--mct-primary-soft-hover);
+  color: #ffffff;
+}
+.mct-btn-tinted:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.mct-btn-ghost {
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  border: 1px solid var(--mct-border);
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  cursor: pointer;
+}
+.mct-btn-ghost:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: var(--mct-border-strong);
+  color: #ffffff;
+}
+
+.mct-btn-danger {
+  background-color: rgba(225, 29, 72, 0.14);
+  color: #fda4af;
+  border: 1px solid rgba(244, 63, 94, 0.34);
+  transition: background-color 150ms ease, color 150ms ease;
+  cursor: pointer;
+}
+.mct-btn-danger:hover:not(:disabled) {
+  background-color: rgba(225, 29, 72, 0.25);
+  color: #ffffff;
+}
+
+.mct-btn-danger-solid {
+  background: linear-gradient(135deg, #be123c 0%, #e11d48 100%);
+  color: #ffffff;
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  box-shadow: 0 8px 22px -8px rgba(225, 29, 72, 0.45);
+  transition: filter 150ms ease, transform 140ms ease;
+  cursor: pointer;
+}
+.mct-btn-danger-solid:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.mct-badge-primary {
+  background-color: var(--mct-primary-soft);
+  color: var(--mct-primary-text);
+  border: 1px solid var(--mct-primary-border);
+}
+
+.mct-badge-solid {
+  background: var(--mct-primary);
+  color: #05080f;
+}
+
+.mct-badge-muted {
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #94a3b8;
+  border: 1px solid var(--mct-border);
+}
+
+.mct-badge-danger {
+  background-color: rgba(225, 29, 72, 0.14);
+  color: #fda4af;
+  border: 1px solid rgba(244, 63, 94, 0.34);
+}
+
+.mct-text-primary {
+  color: var(--mct-primary-text);
+}
+
+.mct-text-primary-soft {
+  color: var(--mct-primary-text-soft);
+}
+
+.mct-bg-primary-soft {
+  background-color: var(--mct-primary-soft);
+}
+
+.mct-border-primary {
+  border-color: var(--mct-primary-border);
 }
 
 /* Step-by-step form slide transitions */
@@ -227,26 +453,8 @@
   }
 }
 
-/* Custom subtle scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #0f172a;
-}
-::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #475569;
-}
-
 /* ==========================================================================
-   5-Stage Animated Vector MCT Logo Choreography:
-   1) Dot bounces in -> 2) Tick draws ("tick a good") -> 3) Circle sweeps in ->
-   4) Letters enter with distinct transitions -> 5) Rounded background builds up
+   5-Stage Animated Vector MCT Logo Choreography
    ========================================================================== */
 
 @keyframes mctLogoDotBounce {
@@ -317,7 +525,6 @@
   }
 }
 
-/* Distinct per-letter entrance transitions */
 @keyframes mctLetterRise {
   0% {
     opacity: 0;
@@ -393,7 +600,6 @@
   }
 }
 
-/* Stage 5: Rounded-square dark gradient background builds up from center */
 @keyframes mctLogoBgBuildUp {
   0% {
     opacity: 0;
@@ -416,4 +622,20 @@
   100% {
     fill: #f8fafc;
   }
+}
+
+/* Portal-themed subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--mct-canvas);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--mct-primary);
 }

@@ -166,7 +166,7 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
   }
 
   if (verifyingExistingInstall) {
-    return <div className="min-h-[100dvh] w-full bg-[#030712]" />;
+    return <div className="min-h-[100dvh] w-full bg-[#05080f]" />;
   }
 
   const handleInstallClick = async () => {
@@ -205,17 +205,17 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`Install ${theme.code}`}
-      className="min-h-[100dvh] w-full bg-[#030712] flex items-center justify-center p-5 select-none"
+      className="min-h-[100dvh] w-full bg-[#05080f] flex items-center justify-center p-5 select-none"
       style={{
-        backgroundColor: '#030712',
-        backgroundImage: `radial-gradient(circle at 50% 45%, ${theme.splashAura} 0%, rgba(3, 7, 18, 0) 65%)`,
+        backgroundColor: '#05080f',
+        backgroundImage: `radial-gradient(circle at 50% 45%, ${theme.splashAura} 0%, rgba(5, 8, 15, 0) 65%)`,
       }}
     >
       {/* Single Centered Dimmed-Dark Install Pop-Up Card */}
-      <div className="w-full max-w-xs sm:max-w-sm rounded-3xl bg-slate-900/95 text-white p-7 shadow-2xl border border-white/10 text-center space-y-6 animate-step-forward">
+      <div className="w-full max-w-xs sm:max-w-sm rounded-3xl mct-surface text-white p-7 shadow-2xl text-center space-y-6 animate-step-forward">
         {openingApp ? (
           <div className="py-5 space-y-3">
-            <CheckCircle2 className="w-12 h-12 mx-auto text-emerald-400" />
+            <CheckCircle2 className="w-12 h-12 mx-auto mct-text-primary" />
             <h3 className="text-lg font-extrabold text-white">Opening {theme.code}...</h3>
           </div>
         ) : (
@@ -225,7 +225,7 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
                 <AnimatedMctLogo portal={portal} className="w-24 h-24" onLightSurface={false} />
               </div>
               <div>
-                <span className="inline-block text-[10px] font-mono font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-300 mb-1.5">
+                <span className="inline-block text-[10px] font-mono font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full mct-badge-primary mb-1.5">
                   MCT
                 </span>
                 <h1 className="text-xl font-extrabold tracking-tight text-white">
@@ -236,22 +236,22 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
             </div>
 
             {fallbackNotice === 'inapp' && (
-              <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-200 flex items-center justify-center gap-2">
-                <ExternalLink className="w-4 h-4 shrink-0 text-amber-400" />
+              <div className="rounded-2xl mct-inset mct-border-primary p-3 text-xs text-slate-200 flex items-center justify-center gap-2">
+                <ExternalLink className="w-4 h-4 shrink-0 mct-text-primary" />
                 <span>Open this link in Chrome or Safari to install {theme.code}.</span>
               </div>
             )}
 
             {fallbackNotice === 'ios' && (
-              <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-3 text-xs text-slate-300">
-                Tap <Share className="w-3.5 h-3.5 inline text-sky-400 mx-0.5" />{' '}
+              <div className="rounded-2xl mct-inset mct-border-primary p-3 text-xs text-slate-300">
+                Tap <Share className="w-3.5 h-3.5 inline mct-text-primary mx-0.5" />{' '}
                 <strong>Share</strong> → <strong>Add to Home Screen</strong> to install{' '}
                 <strong>{theme.code}</strong>.
               </div>
             )}
 
             {fallbackNotice === 'menu' && (
-              <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-3 text-xs text-slate-300 leading-relaxed">
+              <div className="rounded-2xl mct-inset mct-border-primary p-3 text-xs text-slate-300 leading-relaxed">
                 Tap browser menu <strong>⋮ → Install app</strong> to add{' '}
                 <strong>{theme.code}</strong> as its own app icon.
               </div>
@@ -261,7 +261,7 @@ export const MandatoryInstallGate: React.FC<MandatoryInstallGateProps> = ({
               type="button"
               onClick={() => void handleInstallClick()}
               disabled={installing}
-              className={`w-full py-3.5 rounded-full text-white font-bold text-sm tracking-wide transition active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer ${theme.pillBtn} ${theme.pillShadow}`}
+              className="w-full py-3.5 rounded-full mct-btn-primary font-bold text-sm tracking-wide flex items-center justify-center gap-2"
             >
               <Download className="w-4 h-4" />
               {installing ? `Installing ${theme.code}...` : `Install ${theme.code}`}

@@ -15,23 +15,17 @@ const APP_INFO = {
   student: {
     name: 'MCT AS',
     subtitle: 'Install Student Attendance App',
-    icon: '/icon-student-192.png',
-    btnClass: 'bg-emerald-600 hover:bg-emerald-500',
-    borderClass: 'border-emerald-500/30 bg-emerald-950/50',
+    icon: `${import.meta.env.BASE_URL}icon-student-192.png?v=4`,
   },
   cr: {
     name: 'MCT CR',
     subtitle: 'Install Course Rep Console App',
-    icon: '/icon-mct-cr-192.png',
-    btnClass: 'bg-sky-600 hover:bg-sky-500',
-    borderClass: 'border-sky-500/30 bg-sky-950/50',
+    icon: `${import.meta.env.BASE_URL}icon-mct-cr-192.png?v=4`,
   },
   super_admin: {
     name: 'MCT AD',
     subtitle: 'Install Super Admin Console App',
-    icon: '/icon-mct-ad-192.png',
-    btnClass: 'bg-amber-600 hover:bg-amber-500',
-    borderClass: 'border-amber-500/30 bg-amber-950/50',
+    icon: `${import.meta.env.BASE_URL}icon-mct-ad-192.png?v=4`,
   },
 } as const;
 
@@ -77,7 +71,7 @@ export const InstallAppBanner: React.FC<InstallAppBannerProps> = ({ portal }) =>
   };
 
   return (
-    <div className={`border-b px-4 py-2.5 ${info.borderClass}`}>
+    <div className="border-b mct-border-primary mct-bg-primary-soft px-4 py-2.5">
       <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <img
@@ -94,7 +88,7 @@ export const InstallAppBanner: React.FC<InstallAppBannerProps> = ({ portal }) =>
           <button
             type="button"
             onClick={handleInstall}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold transition ${info.btnClass}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg mct-btn-primary text-xs font-semibold"
           >
             <Download className="w-3.5 h-3.5" />
             Install {info.name}
@@ -103,7 +97,7 @@ export const InstallAppBanner: React.FC<InstallAppBannerProps> = ({ portal }) =>
             type="button"
             onClick={() => setDismissed(true)}
             aria-label="Dismiss install prompt"
-            className="p-1 text-slate-400 hover:text-white"
+            className="p-1 text-slate-400 hover:text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

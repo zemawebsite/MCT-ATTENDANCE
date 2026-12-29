@@ -205,28 +205,30 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
     <div className="space-y-5">
       {/* Top Overview Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+        <div className="rounded-2xl mct-surface p-4">
           <div className="text-xs text-slate-400">Published Items</div>
           <div className="text-2xl font-bold text-white mt-1">{items.length}</div>
           <div className="text-[11px] text-slate-500 mt-0.5">
             {items.filter((i) => i.is_active).length} open for payment
           </div>
         </div>
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+        <div className="rounded-2xl mct-surface p-4">
           <div className="text-xs text-slate-400">Awaiting Verification</div>
-          <div className="text-2xl font-bold text-amber-400 mt-1">{needsReviewCount}</div>
+          <div className={`text-2xl font-bold mt-1 ${needsReviewCount > 0 ? 'mct-text-primary' : 'text-white'}`}>
+            {needsReviewCount}
+          </div>
           <div className="text-[11px] text-slate-500 mt-0.5">Pending + NIP delay</div>
         </div>
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+        <div className="rounded-2xl mct-surface p-4">
           <div className="text-xs text-slate-400">Verified Receipts</div>
-          <div className="text-2xl font-bold text-emerald-400 mt-1">
+          <div className="text-2xl font-bold text-white mt-1">
             {submissions.filter((s) => s.status === 'approved').length}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">SHA-256 duplicate-checked</div>
         </div>
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+        <div className="rounded-2xl mct-surface p-4">
           <div className="text-xs text-slate-400">Verified Total</div>
-          <div className="text-xl font-bold font-mono text-sky-400 mt-1">
+          <div className="text-xl font-bold font-mono mct-text-primary mt-1">
             {formatNaira(approvedTotalNgn)}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">Approved transfers</div>
@@ -238,10 +240,10 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
         <div className="lg:col-span-5 space-y-5">
           <form
             onSubmit={handleCreateItem}
-            className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3.5"
+            className="rounded-2xl mct-surface p-5 space-y-3.5"
           >
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
-              <PlusCircle className="w-4 h-4 text-emerald-400" />
+              <PlusCircle className="w-4 h-4 mct-text-primary" />
               Add Textbook or Verification Fee
             </h2>
 
@@ -249,10 +251,8 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setCategory('textbook')}
-                className={`py-2 px-3 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-1.5 ${
-                  category === 'textbook'
-                    ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
+                className={`py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ${
+                  category === 'textbook' ? 'mct-btn-tinted' : 'mct-btn-ghost text-slate-400'
                 }`}
               >
                 <BookOpen className="w-3.5 h-3.5" />
@@ -261,10 +261,8 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setCategory('portal_dues')}
-                className={`py-2 px-3 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-1.5 ${
-                  category === 'portal_dues'
-                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
+                className={`py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ${
+                  category === 'portal_dues' ? 'mct-btn-tinted' : 'mct-btn-ghost text-slate-400'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -278,7 +276,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                 value={courseCode}
                 onChange={(e) => setCourseCode(e.target.value)}
                 placeholder="Course Code (e.g. MCT 201)"
-                className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono uppercase text-white"
+                className="w-full px-3.5 py-2 rounded-xl mct-input text-xs font-mono uppercase"
               />
             )}
 
@@ -291,7 +289,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                   ? 'Textbook / Manual Title (e.g. Mechatronics Lab Manual)'
                   : 'Fee Title (e.g. MCT Departmental Verification Dues)'
               }
-              className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+              className="w-full px-3.5 py-2 rounded-xl mct-input text-xs"
             />
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -302,14 +300,14 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                 value={amountNgn}
                 onChange={(e) => setAmountNgn(e.target.value)}
                 placeholder="Price in Naira (₦)"
-                className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                className="px-3.5 py-2 rounded-xl mct-input text-xs font-mono"
               />
               <input
                 type="date"
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
                 title="Optional payment deadline"
-                className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300"
+                className="px-3.5 py-2 rounded-xl mct-input text-xs text-slate-300"
               />
             </div>
 
@@ -319,14 +317,14 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                 value={bankName}
                 onChange={(e) => setBankName(e.target.value)}
                 placeholder="Bank Name (e.g. OPay / UBA)"
-                className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                className="px-3.5 py-2 rounded-xl mct-input text-xs"
               />
               <input
                 required
                 value={accountNumber}
                 onChange={(e) => setAccountNumber(e.target.value)}
                 placeholder="10-Digit Account No."
-                className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                className="px-3.5 py-2 rounded-xl mct-input text-xs font-mono"
               />
             </div>
 
@@ -335,26 +333,26 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
               value={accountName}
               onChange={(e) => setAccountName(e.target.value)}
               placeholder="Receiving Account Name"
-              className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+              className="w-full px-3.5 py-2 rounded-xl mct-input text-xs"
             />
 
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Optional note for students (e.g. Include Reg No in transfer narration)"
-              className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+              className="w-full px-3.5 py-2 rounded-xl mct-input text-xs"
             />
 
             <button
               type="submit"
-              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+              className="w-full py-2.5 rounded-xl mct-btn-primary text-xs font-semibold"
             >
               Publish Item to Student Portal
             </button>
           </form>
 
           {/* Existing Published Items */}
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+          <div className="rounded-2xl mct-surface p-5 space-y-3">
             <h3 className="text-sm font-bold text-white">Published Payment & Textbook Items</h3>
             {items.length === 0 ? (
               <p className="text-xs text-slate-500 py-4 text-center">
@@ -368,21 +366,19 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs"
+                      className="p-3.5 rounded-xl mct-inset space-y-2 text-xs"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-800 text-sky-300 font-bold">
+                            <span className="font-mono text-[10px] px-2 py-0.5 rounded mct-badge-primary font-bold">
                               {item.category === 'textbook'
                                 ? item.course_code || 'TEXTBOOK'
                                 : 'PORTAL DUES'}
                             </span>
                             <span
                               className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
-                                item.is_active
-                                  ? 'bg-emerald-500/15 text-emerald-300'
-                                  : 'bg-slate-800 text-slate-400'
+                                item.is_active ? 'mct-badge-primary' : 'mct-badge-muted'
                               }`}
                             >
                               {item.is_active ? 'OPEN' : 'CLOSED'}
@@ -395,7 +391,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <div className="text-emerald-400 font-bold">
+                          <div className="mct-text-primary font-bold">
                             {itemApproved.length} verified
                           </div>
                           <div className="text-[11px] text-slate-500">
@@ -413,7 +409,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                               `${item.is_active ? 'Closed' : 'Re-opened'} "${item.title}".`
                             )
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg mct-btn-ghost text-[11px]"
                         >
                           <Power className="w-3 h-3" />
                           {item.is_active ? 'Close Collection' : 'Re-open'}
@@ -423,9 +419,9 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                           type="button"
                           disabled={itemSubs.length === 0}
                           onClick={() => exportPaymentSubmissionsCsv(item.title, itemSubs)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200 disabled:opacity-40"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg mct-btn-tinted text-[11px] font-semibold"
                         >
-                          <FileSpreadsheet className="w-3 h-3 text-sky-400" />
+                          <FileSpreadsheet className="w-3 h-3" />
                           CSV
                         </button>
 
@@ -441,7 +437,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                               isSuperAdmin ? 'amber' : 'sky'
                             )
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/30 text-[11px] font-semibold text-sky-300 disabled:opacity-40"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg mct-btn-primary text-[11px] font-semibold"
                         >
                           <FileText className="w-3 h-3" />
                           PDF
@@ -457,7 +453,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                                 'alert'
                               )
                             }
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-[11px] text-rose-300 ml-auto"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg mct-btn-danger text-[11px] ml-auto"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -472,11 +468,11 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
         </div>
 
         {/* RIGHT COLUMN (7 cols): Fast Receipt Verification & Triage Queue */}
-        <div className="lg:col-span-7 rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+        <div className="lg:col-span-7 rounded-2xl mct-surface p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-sky-400" />
+                <CreditCard className="w-4 h-4 mct-text-primary" />
                 Receipt Verification Triage Queue ({filteredSubmissions.length})
               </h2>
               <p className="text-[11px] text-slate-400 mt-0.5">
@@ -497,9 +493,9 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                       filteredSubmissions
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl mct-btn-tinted text-xs font-semibold"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-sky-400" />
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
                   CSV
                 </button>
                 <button
@@ -515,7 +511,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                       isSuperAdmin ? 'amber' : 'sky'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl mct-btn-primary text-xs font-semibold"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   Export PDF
@@ -538,10 +534,8 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                 key={f.id}
                 type="button"
                 onClick={() => setStatusFilter(f.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
-                  statusFilter === f.id
-                    ? 'bg-sky-600 border-sky-500 text-white'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
+                  statusFilter === f.id ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
                 }`}
               >
                 {f.label}
@@ -551,7 +545,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
             <select
               value={itemFilter}
               onChange={(e) => setItemFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 ml-auto"
+              className="px-3 py-1.5 rounded-xl mct-input text-xs ml-auto"
             >
               <option value="all">All Items</option>
               {items.map((it) => (
@@ -569,7 +563,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by student name, Reg No, sender account name, or Session ID..."
-              className="w-full pl-10 pr-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+              className="w-full pl-10 pr-3.5 py-2 rounded-xl mct-input text-xs"
             />
           </div>
 
@@ -585,7 +579,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                 return (
                   <div
                     key={sub.id}
-                    className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 text-xs"
+                    className="p-4 rounded-xl mct-inset space-y-3 text-xs"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                       <div className="space-y-0.5">
@@ -594,10 +588,10 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                           {sub.reg_no}
                           {sub.student_phone ? ` • Tel: ${sub.student_phone}` : ''}
                         </div>
-                        <div className="text-sky-300 font-semibold pt-0.5">
+                        <div className="text-slate-200 font-semibold pt-0.5">
                           {item?.course_code ? `[${item.course_code}] ` : ''}
                           {item?.title || 'Payment Item'} •{' '}
-                          <span className="font-mono text-emerald-400">
+                          <span className="font-mono mct-text-primary">
                             {formatNaira(sub.amount_paid)}
                           </span>
                         </div>
@@ -607,12 +601,10 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                             sub.status === 'approved'
-                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                              ? 'mct-badge-primary'
                               : sub.status === 'rejected'
-                              ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                              : sub.status === 'under_review'
-                              ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                              : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                              ? 'mct-badge-danger'
+                              : 'mct-badge-muted'
                           }`}
                         >
                           {sub.status.replace('_', ' ')}
@@ -622,12 +614,12 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                           type="button"
                           disabled={loadingReceiptId === sub.id}
                           onClick={() => void handleOpenReceipt(sub)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-semibold"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg mct-btn-tinted font-semibold"
                         >
                           {loadingReceiptId === sub.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
-                            <Eye className="w-3.5 h-3.5 text-sky-400" />
+                            <Eye className="w-3.5 h-3.5" />
                           )}
                           View Receipt
                         </button>
@@ -635,7 +627,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                     </div>
 
                     {/* Transfer Metadata Box */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-lg bg-slate-900/90 border border-slate-800/80 text-[11px]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-lg bg-white/[0.03] border border-white/5 text-[11px]">
                       <div>
                         <span className="text-slate-500">Sender Name: </span>
                         <strong className="text-slate-200">{sub.sender_name}</strong>
@@ -643,18 +635,18 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                       <div className="flex items-center justify-between gap-1">
                         <div className="truncate">
                           <span className="text-slate-500">Ref / Session ID: </span>
-                          <strong className="font-mono text-emerald-300">
+                          <strong className="font-mono mct-text-primary">
                             {sub.transaction_ref}
                           </strong>
                         </div>
                         <button
                           type="button"
                           onClick={() => void handleCopyRef(sub.id, sub.transaction_ref)}
-                          className="text-slate-400 hover:text-white shrink-0"
+                          className="text-slate-400 hover:text-white shrink-0 cursor-pointer"
                           title="Copy Session ID"
                         >
                           {copiedRefId === sub.id ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            <Check className="w-3.5 h-3.5 mct-text-primary" />
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
@@ -670,13 +662,13 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                           setReviewNotes((prev) => ({ ...prev, [sub.id]: e.target.value }))
                         }
                         placeholder="Optional note / rejection reason..."
-                        className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-white"
+                        className="flex-1 px-3 py-1.5 rounded-lg mct-input text-xs"
                       />
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => void handleReview(sub, 'approved')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg mct-btn-primary font-semibold"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           Approve
@@ -685,7 +677,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                           type="button"
                           onClick={() => void handleReview(sub, 'under_review')}
                           title="Mark Under Review (NIP Bank Delay)"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg mct-btn-tinted font-semibold"
                         >
                           <Clock className="w-3.5 h-3.5" />
                           NIP Hold
@@ -693,7 +685,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleReview(sub, 'rejected')}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg mct-btn-danger font-semibold"
                         >
                           <XCircle className="w-3.5 h-3.5" />
                           Reject
@@ -711,7 +703,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
       {/* PRIVATE RECEIPT INSPECTION LIGHTBOX MODAL */}
       {activeReceipt && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+          <div className="w-full max-w-2xl rounded-2xl mct-surface p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-white">
@@ -720,7 +712,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                 <p className="text-xs text-slate-400">
                   {activeReceipt.itemTitle} • Sender:{' '}
                   <strong className="text-white">{activeReceipt.sub.sender_name}</strong> • Ref:{' '}
-                  <span className="font-mono text-emerald-300">
+                  <span className="font-mono mct-text-primary">
                     {activeReceipt.sub.transaction_ref}
                   </span>
                 </p>
@@ -728,13 +720,13 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveReceipt(null)}
-                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
+                className="p-1.5 rounded-lg mct-btn-ghost"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="max-h-[64vh] overflow-auto rounded-xl bg-slate-950 border border-slate-800 p-2 flex items-center justify-center">
+            <div className="max-h-[64vh] overflow-auto rounded-xl mct-inset p-2 flex items-center justify-center">
               {activeReceipt.mime === 'application/pdf' ? (
                 <iframe
                   src={activeReceipt.dataUrl}
@@ -754,7 +746,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => void handleReview(activeReceipt.sub, 'approved')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 Approve Receipt
@@ -762,7 +754,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => void handleReview(activeReceipt.sub, 'under_review')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-300 text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
               >
                 <Clock className="w-4 h-4" />
                 Under Review (NIP Delay)
@@ -770,7 +762,7 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => void handleReview(activeReceipt.sub, 'rejected')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-danger text-xs font-semibold"
               >
                 <XCircle className="w-4 h-4" />
                 Reject

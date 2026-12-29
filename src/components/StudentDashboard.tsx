@@ -401,20 +401,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-24">
+    <div className="min-h-screen mct-canvas text-slate-100 pb-24">
       {/* Top Header */}
-      <header className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
+      <header className="sticky top-0 z-20 mct-header px-4 py-3">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              <span className="text-xs font-extrabold uppercase tracking-wider mct-text-primary">
                 MCT AS
               </span>
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                  isOnline
-                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                    : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                  isOnline ? 'mct-badge-primary' : 'mct-badge-muted'
                 }`}
               >
                 {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
@@ -428,7 +426,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => void handleEnableStudentAlerts()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg mct-btn-primary text-xs font-semibold"
               >
                 <Bell className="w-3.5 h-3.5" />
                 Enable Alerts
@@ -436,7 +434,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             )}
             <button
               onClick={onLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg mct-btn-ghost text-xs"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign Out
@@ -448,14 +446,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       <main className="max-w-3xl mx-auto px-4 py-5 space-y-5">
         {/* Live Student Payment Notification Banner (Item Name + Exact Amount) */}
         {unseenPaymentItems.length > 0 && tab !== 'payments' && (
-          <div className="rounded-2xl bg-emerald-950/60 border border-emerald-500/40 p-4 space-y-3 animate-step-forward">
+          <div className="rounded-2xl mct-surface-hero p-4 space-y-3 animate-step-forward">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-8 h-8 rounded-xl mct-badge-primary flex items-center justify-center shrink-0 mt-0.5">
                   <Bell className="w-4 h-4 animate-bounce" />
                 </div>
                 <div className="space-y-1">
-                  <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                  <div className="text-xs font-bold uppercase tracking-wider mct-text-primary">
                     {unseenPaymentItems.length === 1
                       ? 'New Payment Available'
                       : `${unseenPaymentItems.length} New Payments Available`}
@@ -467,7 +465,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           {item.course_code ? `[${item.course_code}] ` : ''}
                           {item.title}
                         </span>
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/30 font-mono font-bold text-emerald-300">
+                        <span className="px-2 py-0.5 rounded-md mct-badge-primary font-mono font-bold">
                           {formatNaira(item.amount_ngn)}
                         </span>
                       </div>
@@ -488,7 +486,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               <button
                 type="button"
                 onClick={handleOpenPaymentsTab}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+                className="px-3.5 py-1.5 rounded-xl mct-btn-primary text-xs font-semibold"
               >
                 View Details & Pay →
               </button>
@@ -498,9 +496,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
         {/* Toast Alert for Live Updates */}
         {paymentToast && (
-          <div className="fixed bottom-20 right-4 left-4 sm:left-auto sm:w-96 z-40 rounded-2xl bg-slate-900 border border-emerald-500/40 p-3.5 shadow-2xl flex items-start justify-between gap-2.5 animate-step-forward">
+          <div className="fixed bottom-20 right-4 left-4 sm:left-auto sm:w-96 z-40 rounded-2xl mct-surface mct-border-primary p-3.5 shadow-2xl flex items-start justify-between gap-2.5 animate-step-forward">
             <div className="flex items-start gap-2.5 text-xs">
-              <Bell className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <Bell className="w-4 h-4 mct-text-primary shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold text-white">{paymentToast.title}</div>
                 <div className="text-slate-300 mt-0.5 leading-snug">{paymentToast.body}</div>
@@ -518,9 +516,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
         {/* Offline Pending Sync Banner */}
         {offlineQueue.length > 0 && (
-          <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl mct-surface mct-border-primary text-slate-200 text-xs">
             <div className="flex items-center gap-2.5">
-              <CloudOff className="w-4 h-4 text-amber-400 shrink-0" />
+              <CloudOff className="w-4 h-4 mct-text-primary shrink-0" />
               <span>
                 <strong>{offlineQueue.length}</strong> offline check-in(s) cached and waiting to
                 sync.
@@ -529,7 +527,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             {isOnline && (
               <button
                 onClick={onSyncOffline}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-semibold text-xs shrink-0"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg mct-btn-primary font-semibold text-xs shrink-0"
               >
                 <RefreshCw className="w-3 h-3" />
                 Sync Now
@@ -542,9 +540,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {tab === 'home' && (
           <div className="space-y-5">
             {/* Greeting Hero */}
-            <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/60 border border-slate-800 p-5 space-y-4">
+            <div className="rounded-2xl mct-surface-hero p-5 space-y-4">
               <div>
-                <h1 className="text-2xl font-bold text-white">
+                <h1 className="text-2xl font-bold text-white tracking-tight">
                   {getGreeting()}, {firstName}
                 </h1>
                 <p className="text-xs text-slate-400 mt-1">
@@ -557,19 +555,19 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 </p>
               </div>
               <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+                <div className="rounded-xl mct-inset p-3">
                   <div className="text-[11px] text-slate-400">Today's Classes</div>
                   <div className="text-xl font-bold text-white mt-0.5">{todayLectures.length}</div>
                 </div>
-                <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+                <div className="rounded-xl mct-inset p-3">
                   <div className="text-[11px] text-slate-400">Active Now</div>
-                  <div className="text-xl font-bold text-emerald-400 mt-0.5">
+                  <div className="text-xl font-bold mct-text-primary mt-0.5">
                     {todayLectures.filter((l) => l.is_active).length}
                   </div>
                 </div>
-                <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+                <div className="rounded-xl mct-inset p-3">
                   <div className="text-[11px] text-slate-400">Total Attended</div>
-                  <div className="text-xl font-bold text-sky-400 mt-0.5">{myAttendance.length}</div>
+                  <div className="text-xl font-bold text-white mt-0.5">{myAttendance.length}</div>
                 </div>
               </div>
             </div>
@@ -578,19 +576,19 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-emerald-400" />
+                  <Calendar className="w-4 h-4 mct-text-primary" />
                   Today's Lecture Timeline
                 </h2>
                 <button
                   onClick={() => setTab('lectures')}
-                  className="text-xs text-emerald-400 hover:underline"
+                  className="text-xs mct-text-primary hover:underline cursor-pointer"
                 >
                   View all →
                 </button>
               </div>
 
               {todayLectures.length === 0 ? (
-                <div className="rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center text-sm text-slate-400">
+                <div className="rounded-2xl mct-surface p-8 text-center text-sm text-slate-400">
                   No lectures scheduled for today yet.
                 </div>
               ) : (
@@ -601,19 +599,19 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     return (
                       <div
                         key={lec.id}
-                        className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        className="rounded-2xl mct-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 font-mono text-xs font-semibold">
+                            <span className="px-2 py-0.5 rounded-md mct-badge-primary font-mono text-xs font-semibold">
                               {lec.course_code}
                             </span>
                             {lec.is_active ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold animate-pulse">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full mct-badge-primary text-[10px] font-bold animate-pulse">
                                 ● ATTENDANCE OPEN
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[10px]">
+                              <span className="px-2 py-0.5 rounded-full mct-badge-muted text-[10px]">
                                 Window Closed
                               </span>
                             )}
@@ -633,13 +631,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
                         <div className="shrink-0">
                           {checked ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl mct-badge-primary text-xs font-semibold">
                               <CheckCircle2 className="w-4 h-4" />
                               Checked In
                             </span>
                           ) : queued ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-                              <CloudOff className="w-4 h-4" />
+                            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl mct-badge-muted text-xs font-semibold">
+                              <CloudOff className="w-4 h-4 mct-text-primary" />
                               Queued Offline
                             </span>
                           ) : lec.is_active ? (
@@ -650,7 +648,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                 setCheckInSuccess(null);
                                 setPinInput('');
                               }}
-                              className="w-full sm:w-auto px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+                              className="w-full sm:w-auto px-4 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
                             >
                               Mark Attendance
                             </button>
@@ -677,11 +675,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 return (
                   <div
                     key={lec.id}
-                    className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex items-center justify-between gap-3"
+                    className="rounded-2xl mct-surface p-4 flex items-center justify-between gap-3"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-emerald-400">
+                        <span className="font-mono text-xs font-bold mct-text-primary">
                           {lec.course_code}
                         </span>
                         <span className="text-xs text-slate-400">
@@ -694,7 +692,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       </div>
                     </div>
                     {checked ? (
-                      <span className="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-medium">
+                      <span className="px-3 py-1.5 rounded-lg mct-badge-primary text-xs font-medium">
                         Present
                       </span>
                     ) : lec.is_active ? (
@@ -704,7 +702,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           setCheckInError(null);
                           setCheckInSuccess(null);
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0"
+                        className="px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold shrink-0"
                       >
                         Check In
                       </button>
@@ -717,7 +715,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
 
             {/* Search Older / Past Lectures */}
-            <div className="space-y-3 pt-2 border-t border-slate-800">
+            <div className="space-y-3 pt-2 border-t border-white/10">
               <h2 className="text-sm font-semibold text-white">Search Past Lectures</h2>
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -726,7 +724,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search by course code, title, or date (YYYY-MM-DD)..."
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl mct-input text-sm"
                 />
               </div>
               {pastLectures.length === 0 ? (
@@ -738,7 +736,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   {pastLectures.map((lec) => (
                     <div
                       key={lec.id}
-                      className="rounded-xl bg-slate-900/70 border border-slate-800 p-3.5 flex items-center justify-between gap-2"
+                      className="rounded-xl mct-surface p-3.5 flex items-center justify-between gap-2"
                     >
                       <div>
                         <div className="text-xs font-mono text-slate-400">
@@ -747,7 +745,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         <div className="text-sm font-medium text-white">{lec.course_title}</div>
                       </div>
                       {isCheckedIn(lec.id) ? (
-                        <span className="text-xs text-emerald-400 font-medium">Attended</span>
+                        <span className="text-xs mct-text-primary font-medium">Attended</span>
                       ) : (
                         <span className="text-xs text-slate-500">Missed</span>
                       )}
@@ -780,7 +778,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   onClick={() =>
                     exportStudentAttendanceTranscriptPdf(user, state.lectures, myAttendance)
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   Download Attendance PDF
@@ -788,7 +786,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               )}
             </div>
             {myAttendance.length === 0 ? (
-              <div className="rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center text-sm text-slate-400">
+              <div className="rounded-2xl mct-surface p-8 text-center text-sm text-slate-400">
                 You haven't checked into any lectures yet.
               </div>
             ) : (
@@ -798,14 +796,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   return (
                     <div
                       key={rec.id}
-                      className="rounded-xl bg-slate-900 border border-slate-800 p-4 flex items-center justify-between gap-3"
+                      className="rounded-xl mct-surface p-4 flex items-center justify-between gap-3"
                     >
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-emerald-400">
+                          <span className="font-mono text-xs font-bold mct-text-primary">
                             {lec?.course_code || 'LECTURE'}
                           </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 capitalize">
+                          <span className="text-[11px] px-2 py-0.5 rounded mct-badge-muted capitalize">
                             {rec.mode.replace('_', ' ')}
                           </span>
                         </div>
@@ -817,7 +815,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           {rec.distance_m != null ? ` • ${rec.distance_m}m from hall` : ''}
                         </div>
                       </div>
-                      <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 mct-text-primary shrink-0" />
                     </div>
                   );
                 })}
@@ -829,24 +827,24 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {/* ACCOUNT TAB */}
         {tab === 'account' && (
           <div className="space-y-5">
-            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+            <div className="rounded-2xl mct-surface p-5 space-y-3">
               <h2 className="text-base font-semibold text-white">Student Profile & Bound Device</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="p-3 rounded-xl mct-inset">
                   <div className="text-slate-500">Full Name</div>
                   <div className="text-white font-medium mt-0.5">{user.full_name}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="p-3 rounded-xl mct-inset">
                   <div className="text-slate-500">Registration Number</div>
-                  <div className="text-emerald-400 font-mono font-medium mt-0.5">{user.reg_no}</div>
+                  <div className="mct-text-primary font-mono font-medium mt-0.5">{user.reg_no}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="p-3 rounded-xl mct-inset">
                   <div className="text-slate-500">Verified Email</div>
                   <div className="text-white font-medium mt-0.5">{user.email}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="p-3 rounded-xl mct-inset">
                   <div className="text-slate-500 flex items-center gap-1">
-                    <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+                    <Smartphone className="w-3.5 h-3.5 mct-text-primary" />
                     Bound Physical Device
                   </div>
                   <div className="text-white font-medium mt-0.5">
@@ -860,9 +858,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             {hasApprovedPasswordChange && (
               <form
                 onSubmit={handleSaveApprovedPassword}
-                className="rounded-2xl bg-emerald-950/40 border border-emerald-500/40 p-5 space-y-3"
+                className="rounded-2xl mct-surface-hero p-5 space-y-3"
               >
-                <h3 className="text-sm font-bold text-emerald-300">
+                <h3 className="text-sm font-bold mct-text-primary">
                   Password Change Approved — Set Your New Password
                 </h3>
                 <p className="text-xs text-slate-300">
@@ -870,7 +868,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   remains linked).
                 </p>
                 {pwdFeedback && (
-                  <div className="p-2.5 rounded-xl bg-slate-950 border border-emerald-500/30 text-xs text-emerald-200">
+                  <div className="p-2.5 rounded-xl mct-inset mct-border-primary text-xs mct-text-primary-soft">
                     {pwdFeedback}
                   </div>
                 )}
@@ -881,11 +879,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   value={approvedNewPassword}
                   onChange={(e) => setApprovedNewPassword(e.target.value)}
                   placeholder="Enter new password (min. 6 characters)"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl mct-input text-sm"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
                 >
                   Save New Password
                 </button>
@@ -895,11 +893,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             {/* Credential Change Request Form */}
             <form
               onSubmit={handleSubmitChangeRequest}
-              className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4"
+              className="rounded-2xl mct-surface p-5 space-y-4"
             >
               <div>
                 <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-emerald-400" />
+                  <Lock className="w-4 h-4 mct-text-primary" />
                   Request Email or Password Change
                 </h3>
                 <p className="text-xs text-slate-400 mt-1">
@@ -910,7 +908,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </div>
 
               {reqFeedback && (
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs">
+                <div className="p-3 rounded-xl mct-badge-primary text-xs">
                   {reqFeedback}
                 </div>
               )}
@@ -919,10 +917,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setReqType('email_change')}
-                  className={`py-2 rounded-xl text-xs font-medium border ${
-                    reqType === 'email_change'
-                      ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
-                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                  className={`py-2 rounded-xl text-xs font-semibold transition ${
+                    reqType === 'email_change' ? 'mct-btn-tinted' : 'mct-btn-ghost'
                   }`}
                 >
                   Change Email
@@ -930,10 +926,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setReqType('password_change')}
-                  className={`py-2 rounded-xl text-xs font-medium border ${
-                    reqType === 'password_change'
-                      ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
-                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                  className={`py-2 rounded-xl text-xs font-semibold transition ${
+                    reqType === 'password_change' ? 'mct-btn-tinted' : 'mct-btn-ghost'
                   }`}
                 >
                   Reset Password
@@ -947,7 +941,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   value={reqValue}
                   onChange={(e) => setReqValue(e.target.value)}
                   placeholder="New email address"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl mct-input text-sm"
                 />
               )}
 
@@ -957,12 +951,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 value={reqReason}
                 onChange={(e) => setReqReason(e.target.value)}
                 placeholder="State your reason for this request (required)..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-500"
+                className="w-full px-3.5 py-2.5 rounded-xl mct-input text-sm"
               />
 
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl mct-btn-primary text-xs font-semibold"
               >
                 <Send className="w-3.5 h-3.5" />
                 Submit Request to Course Rep
@@ -978,7 +972,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 {myRequests.map((r) => (
                   <div
                     key={r.id}
-                    className="rounded-xl bg-slate-900 border border-slate-800 p-3.5 flex items-center justify-between text-xs"
+                    className="rounded-xl mct-surface p-3.5 flex items-center justify-between text-xs"
                   >
                     <div>
                       <div className="font-medium text-white capitalize">
@@ -987,12 +981,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       <div className="text-slate-400">{r.reason}</div>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-medium capitalize ${
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium capitalize ${
                         r.status === 'approved'
-                          ? 'bg-emerald-500/15 text-emerald-300'
+                          ? 'mct-badge-primary'
                           : r.status === 'rejected'
-                          ? 'bg-rose-500/15 text-rose-300'
-                          : 'bg-amber-500/15 text-amber-300'
+                          ? 'mct-badge-danger'
+                          : 'mct-badge-muted'
                       }`}
                     >
                       {r.status}
@@ -1007,11 +1001,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
       {/* Check-In Modal */}
       {selectedLecture && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl mct-surface p-5 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="font-mono text-xs text-emerald-400 font-bold">
+                <span className="font-mono text-xs mct-text-primary font-bold">
                   {selectedLecture.course_code}
                 </span>
                 <h3 className="text-base font-bold text-white">{selectedLecture.course_title}</h3>
@@ -1026,15 +1020,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
 
             {checkInError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs flex items-start gap-2">
+              <div className="p-3 rounded-xl mct-badge-danger text-xs flex items-start gap-2">
                 <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                 <span>{checkInError}</span>
               </div>
             )}
 
             {checkInSuccess && (
-              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-xl mct-badge-primary text-xs flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 mct-text-primary shrink-0 mt-0.5" />
                 <span>{checkInSuccess}</span>
               </div>
             )}
@@ -1052,14 +1046,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     value={pinInput}
                     onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
                     placeholder="Enter 6-digit PIN"
-                    className="w-full text-center tracking-[0.4em] font-mono text-xl py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-400 focus:outline-none focus:border-emerald-500"
+                    className="w-full text-center tracking-[0.4em] font-mono text-xl py-2.5 rounded-xl mct-input mct-text-primary"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={checkInBusy}
-                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-sm flex items-center justify-center gap-2"
+                  className="w-full py-3 rounded-xl mct-btn-primary font-semibold text-sm flex items-center justify-center gap-2"
                 >
                   {checkInBusy ? (
                     <>
@@ -1080,7 +1074,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       )}
 
       {/* Bottom Mobile Navigation */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800">
+      <nav className="fixed bottom-0 inset-x-0 z-30 mct-header border-t border-white/10">
         <div className="max-w-3xl mx-auto grid grid-cols-5">
           {(
             [
@@ -1097,14 +1091,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 if (id === 'payments') handleOpenPaymentsTab();
                 else setTab(id);
               }}
-              className={`relative py-3 flex flex-col items-center gap-1 text-[11px] font-medium transition ${
-                tab === id ? 'text-emerald-400' : 'text-slate-500 hover:text-slate-300'
+              className={`relative py-3 flex flex-col items-center gap-1 text-[11px] font-medium transition cursor-pointer ${
+                tab === id ? 'mct-text-primary' : 'text-slate-500 hover:text-slate-300'
               }`}
             >
               <div className="relative">
                 <Icon className="w-5 h-5" />
                 {id === 'payments' && unseenPaymentItems.length > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-extrabold flex items-center justify-center shadow">
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full mct-badge-solid text-[10px] font-extrabold flex items-center justify-center shadow">
                     {unseenPaymentItems.length}
                   </span>
                 )}

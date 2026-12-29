@@ -144,9 +144,7 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
   return (
     <div
       className={`rounded-2xl border p-5 space-y-5 transition-colors ${
-        isLocked
-          ? 'bg-rose-950/25 border-rose-500/40'
-          : 'bg-slate-900 border-slate-800'
+        isLocked ? 'bg-rose-950/25 border-rose-500/40' : 'mct-surface'
       }`}
     >
       {/* Header Row */}
@@ -157,15 +155,13 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
               {isLocked ? (
                 <Lock className="w-4 h-4 text-rose-400" />
               ) : (
-                <ShieldAlert className="w-4 h-4 text-amber-400" />
+                <ShieldAlert className="w-4 h-4 mct-text-primary" />
               )}
               Student Portal Lockdown & Shutdown Control
             </h2>
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                isLocked
-                  ? 'bg-rose-500/20 border-rose-500/40 text-rose-300 animate-pulse'
-                  : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                isLocked ? 'mct-badge-danger animate-pulse' : 'mct-badge-primary'
               }`}
             >
               <Radio className="w-3 h-3" />
@@ -184,7 +180,7 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void handleUnlock()}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold shrink-0 shadow-lg shadow-emerald-950/50 transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl mct-btn-primary text-xs font-bold shrink-0"
           >
             <Unlock className="w-4 h-4" />
             {busy ? 'Unlocking...' : 'Unlock & Reopen MCT AS'}
@@ -194,7 +190,7 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
 
       {/* Active Lockdown Summary Strip */}
       {isLocked && (
-        <div className="rounded-xl bg-slate-950/80 border border-rose-500/30 p-3.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="rounded-xl mct-inset border-rose-500/30 p-3.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="space-y-0.5">
             <div className="text-rose-300 font-semibold flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5" />
@@ -207,7 +203,7 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
                 </span>
               )}
               {settings.student_lockdown_until && (
-                <span className="text-amber-300 ml-2">
+                <span className="mct-text-primary ml-2">
                   • Scheduled auto-unlock:{' '}
                   {new Date(settings.student_lockdown_until).toLocaleString()}
                 </span>
@@ -235,14 +231,14 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Type your shutdown or update message here..."
-              className="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-600 leading-relaxed"
+              className="w-full px-3.5 py-3 rounded-xl mct-input text-xs sm:text-sm leading-relaxed"
             />
           </div>
 
           {/* Optional Auto-Unlock Timer */}
           <div className="space-y-2">
             <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-amber-400" />
+              <Clock className="w-3.5 h-3.5 mct-text-primary" />
               Auto-Unlock Schedule (Optional)
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -260,10 +256,8 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setTimerMode(opt.id)}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
-                    timerMode === opt.id
-                      ? 'bg-amber-500/20 border-amber-500 text-amber-300'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold ${
+                    timerMode === opt.id ? 'mct-btn-tinted' : 'mct-btn-ghost text-slate-400'
                   }`}
                 >
                   {opt.label}
@@ -276,7 +270,7 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
                 type="datetime-local"
                 value={customUnlockAt}
                 onChange={(e) => setCustomUnlockAt(e.target.value)}
-                className="mt-1.5 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                className="mt-1.5 px-3 py-2 rounded-xl mct-input text-xs"
               />
             )}
           </div>
@@ -287,7 +281,8 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
                 type="checkbox"
                 checked={closeActiveLectures}
                 onChange={(e) => setCloseActiveLectures(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-700 accent-amber-500"
+                style={{ accentColor: 'var(--mct-primary)' }}
+                className="w-4 h-4 rounded border-white/20"
               />
               <span>
                 Automatically close any open lecture windows ({activeLectureCount} currently active)
@@ -299,10 +294,8 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
             <button
               type="submit"
               disabled={busy || !reason.trim()}
-              className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-white text-xs font-bold transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
-                isLocked
-                  ? 'bg-amber-600 hover:bg-amber-500'
-                  : 'bg-rose-600 hover:bg-rose-500 shadow-lg shadow-rose-950/50'
+              className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed ${
+                isLocked ? 'mct-btn-primary' : 'mct-btn-danger-solid'
               }`}
             >
               {isLocked ? (
@@ -327,18 +320,18 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
         </div>
 
         {/* Right: Live Preview of What Students Will See */}
-        <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-3">
+        <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl mct-inset p-4 space-y-3">
           <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-400">
             <span>Live Student Screen Preview</span>
             <span className="text-rose-400">MCT AS</span>
           </div>
 
-          <div className="flex-1 rounded-xl bg-[#030712] border border-rose-500/20 p-4 flex flex-col items-center justify-center text-center space-y-3">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[10px] font-bold uppercase">
+          <div className="flex-1 rounded-xl bg-[#05080f] border border-rose-500/20 p-4 flex flex-col items-center justify-center text-center space-y-3">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full mct-badge-danger text-[10px] font-bold uppercase">
               <Lock className="w-3 h-3" />
               MCT AS Portal Temporarily Locked
             </div>
-            <div className="w-full rounded-xl bg-slate-900/90 border border-slate-800 p-3 text-left">
+            <div className="w-full rounded-xl mct-surface p-3 text-left">
               <div className="text-[9px] font-mono uppercase text-slate-500 mb-1">
                 Official Notice
               </div>
@@ -353,14 +346,14 @@ export const AdminLockdownPanel: React.FC<AdminLockdownPanelProps> = ({
               )}
             </div>
             {timerMode !== 'manual' && (
-              <div className="text-[10px] text-amber-300 font-mono">
+              <div className="text-[10px] mct-text-primary font-mono">
                 Includes live auto-reopen countdown timer
               </div>
             )}
           </div>
 
           {lockdownLogs.length > 0 && (
-            <div className="pt-2 border-t border-slate-800 space-y-1.5">
+            <div className="pt-2 border-t border-white/10 space-y-1.5">
               <div className="text-[10px] font-mono uppercase text-slate-500">
                 Recent Lockdown Audit Trail
               </div>

@@ -118,28 +118,28 @@ export const StudentLockdownScreen: React.FC<StudentLockdownScreenProps> = ({
 
         {/* Optional Live Scheduled Auto-Unlock Countdown */}
         {status.student_lockdown_until && countdown.active && (
-          <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 space-y-2">
-            <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+          <div className="rounded-2xl mct-inset mct-border-primary p-4 space-y-2">
+            <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider mct-text-primary">
               <Clock className="w-3.5 h-3.5" />
               Expected Re-Open Countdown
             </div>
             <div className="flex items-center justify-center gap-2 font-mono">
-              <div className="px-3 py-1.5 rounded-xl bg-slate-950 border border-amber-500/25">
+              <div className="px-3 py-1.5 rounded-xl mct-surface mct-border-primary">
                 <div className="text-xl font-extrabold text-white">{countdown.hh}</div>
                 <div className="text-[9px] uppercase text-slate-400">Hrs</div>
               </div>
-              <span className="text-amber-400 font-bold text-lg">:</span>
-              <div className="px-3 py-1.5 rounded-xl bg-slate-950 border border-amber-500/25">
+              <span className="mct-text-primary font-bold text-lg">:</span>
+              <div className="px-3 py-1.5 rounded-xl mct-surface mct-border-primary">
                 <div className="text-xl font-extrabold text-white">{countdown.mm}</div>
                 <div className="text-[9px] uppercase text-slate-400">Min</div>
               </div>
-              <span className="text-amber-400 font-bold text-lg">:</span>
-              <div className="px-3 py-1.5 rounded-xl bg-slate-950 border border-amber-500/25">
+              <span className="mct-text-primary font-bold text-lg">:</span>
+              <div className="px-3 py-1.5 rounded-xl mct-surface mct-border-primary">
                 <div className="text-xl font-extrabold text-white">{countdown.ss}</div>
                 <div className="text-[9px] uppercase text-slate-400">Sec</div>
               </div>
             </div>
-            <div className="text-[11px] text-amber-200/80">
+            <div className="text-[11px] text-slate-400">
               Scheduled reopen: {countdown.formattedUntil}
             </div>
           </div>
@@ -151,14 +151,17 @@ export const StudentLockdownScreen: React.FC<StudentLockdownScreenProps> = ({
             type="button"
             disabled={checking}
             onClick={() => void handleManualCheck()}
-            className="w-full py-3 rounded-full bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-500 hover:from-emerald-600 hover:to-teal-400 disabled:opacity-60 text-white font-bold text-xs tracking-wide shadow-lg shadow-emerald-950/50 transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3 rounded-full mct-btn-primary font-bold text-xs tracking-wide flex items-center justify-center gap-2"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
             {checking ? 'Checking Portal Status...' : 'Check Status Now'}
           </button>
 
           <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span
+              className="w-2 h-2 rounded-full animate-pulse"
+              style={{ backgroundColor: 'var(--mct-primary-text)' }}
+            />
             <span>This screen unlocks automatically once MCT AS is back online.</span>
           </div>
 

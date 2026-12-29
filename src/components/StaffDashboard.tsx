@@ -572,18 +572,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   ).length;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-12">
+    <div className="min-h-screen mct-canvas text-slate-100 pb-12">
       {/* Header */}
-      <header className="sticky top-0 z-20 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+      <header className="sticky top-0 z-20 mct-header px-4 py-3">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
-                isSuperAdmin
-                  ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
-                  : 'bg-sky-500/15 border-sky-500/30 text-sky-400'
-              }`}
-            >
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center mct-badge-primary">
               <Shield className="w-5 h-5" />
             </div>
             <div>
@@ -591,13 +585,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 <span className="text-sm font-bold text-white">
                   {isSuperAdmin ? 'MCT AD — Super Admin' : 'MCT CR — Course Rep'}
                 </span>
-                <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
-                    isSuperAdmin
-                      ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                      : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
-                  }`}
-                >
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold mct-badge-primary">
                   {isSuperAdmin ? 'MCT AD' : 'MCT CR'}
                 </span>
               </div>
@@ -610,10 +598,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               type="button"
               onClick={handleToggleSound}
               title={soundOn ? 'System sounds ON (click to mute)' : 'System sounds muted (click to enable)'}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs transition ${
-                soundOn
-                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
-                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800'
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium ${
+                soundOn ? 'mct-btn-tinted' : 'mct-btn-ghost text-slate-400'
               }`}
             >
               {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
@@ -622,7 +608,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
             <button
               onClick={onLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg mct-btn-ghost text-xs font-medium"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign Out
@@ -633,7 +619,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl bg-emerald-600 text-white text-xs font-medium shadow-2xl flex items-center gap-2">
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl mct-btn-primary text-xs font-semibold shadow-2xl flex items-center gap-2 pointer-events-none">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{toast}</span>
         </div>
@@ -642,9 +628,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       <div className="max-w-6xl mx-auto px-4 py-5 space-y-5">
         {/* Global Live Student Portal Lockdown Status Banner (Actionable for Admin, Informative for CR) */}
         {state.settings.student_portal_locked && (
-          <div className="rounded-2xl bg-rose-950/50 border border-rose-500/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl bg-rose-950/45 border border-rose-500/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 flex items-center justify-center shrink-0 mt-0.5">
+              <div className="w-9 h-9 rounded-xl mct-badge-danger flex items-center justify-center shrink-0 mt-0.5">
                 <Lock className="w-4 h-4" />
               </div>
               <div className="space-y-0.5">
@@ -655,7 +641,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   Notice shown to students: &ldquo;{state.settings.student_lockdown_message}&rdquo;
                 </p>
                 {state.settings.student_lockdown_until && (
-                  <p className="text-[11px] text-amber-300">
+                  <p className="text-[11px] mct-text-primary">
                     Scheduled auto-unlock:{' '}
                     {new Date(state.settings.student_lockdown_until).toLocaleString()}
                   </p>
@@ -667,7 +653,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setTab('admin')}
-                  className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-white"
+                  className="px-3 py-2 rounded-xl mct-btn-ghost text-xs font-semibold"
                 >
                   Edit Notice
                 </button>
@@ -685,7 +671,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       'toggle_on'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-bold"
                 >
                   <Unlock className="w-3.5 h-3.5" />
                   Unlock Now
@@ -697,7 +683,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
         {/* Smart Setup Bar: Disappears automatically once BOTH Install and Sound/Notifications are enabled */}
         {(!isInstalled || !notifySetupDone) && (
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl mct-surface-hero p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-xs font-bold uppercase tracking-wider text-white">
                 Quick {appShortName} Setup
@@ -711,11 +697,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 <button
                   type="button"
                   onClick={handleInstallApp}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-white text-xs font-semibold transition ${
-                    isSuperAdmin
-                      ? 'bg-amber-600 hover:bg-amber-500'
-                      : 'bg-sky-600 hover:bg-sky-500'
-                  }`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Install {appShortName} App
@@ -725,7 +707,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 <button
                   type="button"
                   onClick={handleEnableNotifications}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
                 >
                   <Bell className="w-3.5 h-3.5" />
                   Enable Sound & Notifications
@@ -737,30 +719,32 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
         {/* Top Metrics */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+          <div className="rounded-2xl mct-surface p-4">
             <div className="text-xs text-slate-400">Master Whitelist</div>
             <div className="text-2xl font-bold text-white mt-1">{state.whitelist.length}</div>
-            <div className="text-[11px] text-amber-400 mt-0.5">
+            <div className={`text-[11px] mt-0.5 ${flaggedCount > 0 ? 'text-rose-400' : 'text-slate-500'}`}>
               {flaggedCount} flagged for reg fix
             </div>
           </div>
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+          <div className="rounded-2xl mct-surface p-4">
             <div className="text-xs text-slate-400">Active Lectures</div>
-            <div className="text-2xl font-bold text-emerald-400 mt-1">
+            <div className="text-2xl font-bold mct-text-primary mt-1">
               {state.lectures.filter((l) => l.is_active).length}
             </div>
             <div className="text-[11px] text-slate-500 mt-0.5">
               {state.lectures.length} total scheduled
             </div>
           </div>
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+          <div className="rounded-2xl mct-surface p-4">
             <div className="text-xs text-slate-400">Total Check-Ins</div>
-            <div className="text-2xl font-bold text-sky-400 mt-1">{state.attendance.length}</div>
+            <div className="text-2xl font-bold text-white mt-1">{state.attendance.length}</div>
             <div className="text-[11px] text-slate-500 mt-0.5">Online + Offline + Manual</div>
           </div>
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+          <div className="rounded-2xl mct-surface p-4">
             <div className="text-xs text-slate-400">Pending Requests</div>
-            <div className="text-2xl font-bold text-amber-400 mt-1">{pendingReqCount}</div>
+            <div className={`text-2xl font-bold mt-1 ${pendingReqCount > 0 ? 'mct-text-primary' : 'text-white'}`}>
+              {pendingReqCount}
+            </div>
             <div className="text-[11px] text-slate-500 mt-0.5">
               {state.securityEvents.length} security events
             </div>
@@ -788,10 +772,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition border ${
-                tab === id
-                  ? 'bg-emerald-600 text-white border-emerald-500 shadow'
-                  : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap ${
+                tab === id ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -806,10 +788,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             {/* Create Lecture Form */}
             <form
               onSubmit={handleCreateLecture}
-              className="lg:col-span-5 rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3.5 h-fit"
+              className="lg:col-span-5 rounded-2xl mct-surface p-5 space-y-3.5 h-fit"
             >
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <CalendarPlus className="w-4 h-4 text-emerald-400" />
+                <CalendarPlus className="w-4 h-4 mct-text-primary" />
                 Schedule New Lecture
               </h2>
 
@@ -819,14 +801,14 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   value={courseCode}
                   onChange={(e) => setCourseCode(e.target.value)}
                   placeholder="Course Code (MCT 101)"
-                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className="px-3 py-2 rounded-xl mct-input text-xs"
                 />
                 <input
                   type="date"
                   required
                   value={lectureDate}
                   onChange={(e) => setLectureDate(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className="px-3 py-2 rounded-xl mct-input text-xs"
                 />
               </div>
 
@@ -835,7 +817,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 value={courseTitle}
                 onChange={(e) => setCourseTitle(e.target.value)}
                 placeholder="Course Title (e.g. Engineering Mechanics)"
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                className="w-full px-3 py-2 rounded-xl mct-input text-xs"
               />
 
               <div className="grid grid-cols-2 gap-2.5">
@@ -843,13 +825,13 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   value={lecturerName}
                   onChange={(e) => setLecturerName(e.target.value)}
                   placeholder="Lecturer Name"
-                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className="px-3 py-2 rounded-xl mct-input text-xs"
                 />
                 <input
                   value={venueName}
                   onChange={(e) => setVenueName(e.target.value)}
                   placeholder="Venue / Lecture Hall"
-                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className="px-3 py-2 rounded-xl mct-input text-xs"
                 />
               </div>
 
@@ -860,7 +842,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     type="time"
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                    className="w-full px-3 py-2 rounded-xl mct-input text-xs"
                   />
                 </div>
                 <div>
@@ -869,23 +851,23 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     type="time"
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                    className="w-full px-3 py-2 rounded-xl mct-input text-xs"
                   />
                 </div>
               </div>
 
               {/* Geofencing Coordinates */}
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+              <div className="p-3 rounded-xl mct-inset space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-emerald-400" />
+                    <MapPin className="w-3.5 h-3.5 mct-text-primary" />
                     Geofence Coordinates
                   </span>
                   <button
                     type="button"
                     onClick={handleGrabCurrentGps}
                     disabled={gpsLoading}
-                    className="inline-flex items-center gap-1 text-[11px] text-emerald-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] mct-text-primary hover:underline cursor-pointer"
                   >
                     <Crosshair className="w-3 h-3" />
                     {gpsLoading ? 'Locating...' : 'Use My GPS'}
@@ -896,27 +878,27 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     value={gpsLat}
                     onChange={(e) => setGpsLat(e.target.value)}
                     placeholder="Lat"
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-white"
+                    className="px-2.5 py-1.5 rounded-lg mct-input text-[11px] font-mono"
                   />
                   <input
                     value={gpsLng}
                     onChange={(e) => setGpsLng(e.target.value)}
                     placeholder="Lng"
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-white"
+                    className="px-2.5 py-1.5 rounded-lg mct-input text-[11px] font-mono"
                   />
                   <input
                     type="number"
                     value={radiusM}
                     onChange={(e) => setRadiusM(e.target.value)}
                     placeholder="Radius (m)"
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-white"
+                    className="px-2.5 py-1.5 rounded-lg mct-input text-[11px] font-mono"
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+                className="w-full py-2.5 rounded-xl mct-btn-primary text-xs font-semibold"
               >
                 Add Lecture to Schedule
               </button>
@@ -930,18 +912,20 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 return (
                   <div
                     key={lec.id}
-                    className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3"
+                    className={`rounded-2xl p-4 space-y-3 ${
+                      lec.is_active ? 'mct-surface-hero' : 'mct-surface'
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-xs font-bold text-emerald-400">
+                          <span className="font-mono text-xs font-bold mct-text-primary">
                             {lec.course_code}
                           </span>
                           <span className="text-xs text-slate-400">
                             {lec.lecture_date} • {lec.start_time}–{lec.end_time}
                           </span>
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                          <span className="text-xs px-2 py-0.5 rounded-full mct-badge-muted">
                             {count} present
                           </span>
                         </div>
@@ -955,10 +939,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           onClick={() => handleToggleLecture(lec)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
-                            lec.is_active
-                              ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                              : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${
+                            lec.is_active ? 'mct-btn-danger-solid' : 'mct-btn-primary'
                           }`}
                         >
                           <Power className="w-3.5 h-3.5" />
@@ -968,7 +950,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           <button
                             onClick={() => handleDeleteLecture(lec.id)}
                             title="Delete Lecture"
-                            className="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400"
+                            className="p-2 rounded-xl mct-btn-danger"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -977,9 +959,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     </div>
 
                     {lec.is_active && lec.session_pin && (
-                      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
-                        <div className="flex items-center gap-2 text-xs text-emerald-200">
-                          <KeyRound className="w-4 h-4 text-emerald-400" />
+                      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl mct-bg-primary-soft border mct-border-primary">
+                        <div className="flex items-center gap-2 text-xs mct-text-primary-soft">
+                          <KeyRound className="w-4 h-4 mct-text-primary" />
                           <span>Active Class PIN (announce in hall):</span>
                           <strong className="font-mono text-base tracking-widest text-white">
                             {lec.session_pin}
@@ -987,7 +969,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                         </div>
                         <button
                           onClick={() => handleUpdateLectureGps(lec)}
-                          className="text-[11px] text-emerald-300 hover:underline flex items-center gap-1"
+                          className="text-[11px] mct-text-primary hover:underline flex items-center gap-1 cursor-pointer"
                         >
                           <Crosshair className="w-3 h-3" />
                           Update Venue GPS
@@ -1008,7 +990,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             {courseBuckets.length > 0 && (
               <div className="space-y-2.5">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <FolderOpen className="w-3.5 h-3.5 text-emerald-400" />
+                  <FolderOpen className="w-3.5 h-3.5 mct-text-primary" />
                   Course Attendance Storage ({courseBuckets.length} Courses)
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1024,13 +1006,13 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       <div
                         key={c.course_code}
                         onClick={() => setSelectedLectureId(c.latestLectureId)}
-                        className="text-left rounded-xl bg-slate-900 hover:bg-slate-800/80 border border-slate-800 p-3.5 transition space-y-2 cursor-pointer"
+                        className="text-left rounded-xl mct-surface hover:border-white/20 p-3.5 transition space-y-2 cursor-pointer"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-xs font-bold text-emerald-400">
+                          <span className="font-mono text-xs font-bold mct-text-primary">
                             {c.course_code}
                           </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                          <span className="text-[11px] px-2 py-0.5 rounded-full mct-badge-muted">
                             {c.checkins} records
                           </span>
                         </div>
@@ -1055,10 +1037,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                                   courseRecs
                                 )
                               }
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-200"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg mct-btn-tinted text-[10px] font-semibold"
                               title="Export Course Storage CSV"
                             >
-                              <FileSpreadsheet className="w-3 h-3 text-emerald-400" />
+                              <FileSpreadsheet className="w-3 h-3" />
                               CSV
                             </button>
                             <button
@@ -1070,10 +1052,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                                   courseLecs,
                                   courseRecs,
                                   staffDisplayLabel,
-                                  isSuperAdmin ? 'amber' : 'emerald'
+                                  isSuperAdmin ? 'amber' : 'sky'
                                 )
                               }
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg mct-btn-primary text-[10px] font-semibold"
                               title="Export Watermarked Course PDF"
                             >
                               <FileText className="w-3 h-3" />
@@ -1089,12 +1071,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             )}
 
             {/* Controls & Exports */}
-            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="rounded-2xl mct-surface p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex items-center gap-2 flex-wrap">
                 <select
                   value={selectedLectureId}
                   onChange={(e) => setSelectedLectureId(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className="px-3 py-2 rounded-xl mct-input text-xs"
                 >
                   {state.lectures.map((l) => (
                     <option key={l.id} value={l.id}>
@@ -1108,9 +1090,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       onClick={() =>
                         exportLectureAttendanceCsv(selectedLecture, selectedLectureRecords)
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
                     >
-                      <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
                       Lecture CSV
                     </button>
                     <button
@@ -1119,10 +1101,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           selectedLecture,
                           selectedLectureRecords,
                           staffDisplayLabel,
-                          isSuperAdmin ? 'amber' : 'emerald'
+                          isSuperAdmin ? 'amber' : 'sky'
                         )
                       }
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       Lecture PDF
@@ -1136,15 +1118,15 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   type="date"
                   value={exportDate}
                   onChange={(e) => setExportDate(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className="px-3 py-2 rounded-xl mct-input text-xs"
                 />
                 <button
                   onClick={() =>
                     exportDailyCombinedAttendanceCsv(exportDate, state.lectures, state.attendance)
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-sky-400" />
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
                   Day CSV
                 </button>
                 <button
@@ -1157,7 +1139,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       isSuperAdmin ? 'amber' : 'sky'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   Day PDF
@@ -1166,17 +1148,17 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             </div>
 
             {/* Manual Override Box */}
-            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+            <div className="rounded-2xl mct-surface p-4 space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <UserCheck className="w-4 h-4 text-emerald-400" />
+                  <UserCheck className="w-4 h-4 mct-text-primary" />
                   Manual Attendance Override (Student Without Phone)
                 </h3>
                 <input
                   value={manualNote}
                   onChange={(e) => setManualNote(e.target.value)}
                   placeholder="Reason note"
-                  className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300"
+                  className="px-3 py-1.5 rounded-lg mct-input text-xs"
                 />
               </div>
               <div className="relative">
@@ -1185,7 +1167,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   value={manualSearch}
                   onChange={(e) => setManualSearch(e.target.value)}
                   placeholder="Search MCT students by name or Reg No to mark present..."
-                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl mct-input text-xs"
                 />
               </div>
               {manualCandidates.length > 0 && (
@@ -1193,7 +1175,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   {manualCandidates.map((s) => (
                     <div
                       key={s.id}
-                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs"
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl mct-inset text-xs"
                     >
                       <div>
                         <div className="font-medium text-white">{s.full_name}</div>
@@ -1201,7 +1183,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       </div>
                       <button
                         onClick={() => handleManualOverride(s)}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shrink-0"
+                        className="px-3 py-1.5 rounded-lg mct-btn-primary font-semibold shrink-0"
                       >
                         Mark Present
                       </button>
@@ -1212,8 +1194,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             </div>
 
             {/* Attendance Records Table */}
-            <div className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+            <div className="rounded-2xl mct-surface overflow-hidden">
+              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-white">
                   Checked-In Students ({selectedLectureRecords.length})
                 </h3>
@@ -1225,7 +1207,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-950 text-slate-400 uppercase text-[10px]">
+                    <thead className="bg-black/35 text-slate-400 uppercase text-[10px]">
                       <tr>
                         <th className="px-4 py-3">Reg No</th>
                         <th className="px-4 py-3">Full Name</th>
@@ -1235,16 +1217,16 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                         {isSuperAdmin && <th className="px-4 py-3 text-right">Override</th>}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800">
+                    <tbody className="divide-y divide-white/5">
                       {selectedLectureRecords.map((rec) => (
-                        <tr key={rec.id} className="hover:bg-slate-800/40">
-                          <td className="px-4 py-3 font-mono text-emerald-400">{rec.reg_no}</td>
+                        <tr key={rec.id} className="hover:bg-white/[0.03]">
+                          <td className="px-4 py-3 font-mono mct-text-primary">{rec.reg_no}</td>
                           <td className="px-4 py-3 text-white font-medium">{rec.full_name}</td>
                           <td className="px-4 py-3 text-slate-400">
                             {new Date(rec.checked_in_at).toLocaleTimeString()}
                           </td>
                           <td className="px-4 py-3">
-                            <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 capitalize">
+                            <span className="px-2 py-0.5 rounded mct-badge-muted capitalize">
                               {rec.mode.replace('_', ' ')}
                             </span>
                           </td>
@@ -1255,7 +1237,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                             <td className="px-4 py-3 text-right">
                               <button
                                 onClick={() => handleDeleteAttendance(rec.id)}
-                                className="text-rose-400 hover:text-rose-300"
+                                className="text-rose-400 hover:text-rose-300 cursor-pointer"
                                 title="Delete Attendance Record"
                               >
                                 <Trash2 className="w-4 h-4 inline" />
@@ -1279,33 +1261,33 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <form
                 onSubmit={handleAddWhitelistStudent}
-                className="lg:col-span-8 rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col sm:flex-row gap-2.5"
+                className="lg:col-span-8 rounded-2xl mct-surface p-4 flex flex-col sm:flex-row gap-2.5"
               >
                 <input
                   required
                   value={newWlReg}
                   onChange={(e) => setNewWlReg(e.target.value)}
                   placeholder="Reg No (e.g. 2025030221234)"
-                  className="sm:w-48 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                  className="sm:w-48 px-3 py-2 rounded-xl mct-input text-xs font-mono"
                 />
                 <input
                   required
                   value={newWlName}
                   onChange={(e) => setNewWlName(e.target.value)}
                   placeholder="Unlisted / Carryover Student Full Name"
-                  className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                  className="flex-1 px-3 py-2 rounded-xl mct-input text-xs"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl mct-btn-primary text-xs font-semibold shrink-0"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
                   Add Student
                 </button>
               </form>
 
-              <label className="lg:col-span-4 rounded-2xl bg-slate-900 border border-dashed border-slate-700 hover:border-emerald-500 p-4 flex items-center justify-center gap-2 text-xs text-slate-300 cursor-pointer transition">
-                <Upload className="w-4 h-4 text-emerald-400" />
+              <label className="lg:col-span-4 rounded-2xl mct-surface border-dashed mct-border-primary hover:bg-white/[0.03] p-4 flex items-center justify-center gap-2 text-xs text-slate-300 cursor-pointer transition">
+                <Upload className="w-4 h-4 mct-text-primary" />
                 <span>Bulk Import Whitelist CSV</span>
                 <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" />
               </label>
@@ -1319,7 +1301,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   value={wlSearch}
                   onChange={(e) => setWlSearch(e.target.value)}
                   placeholder="Search MCT students by name, Reg No, or S/N..."
-                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white"
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl mct-input text-xs"
                 />
               </div>
               <div className="flex gap-1.5 flex-wrap">
@@ -1336,10 +1318,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   <button
                     key={f.id}
                     onClick={() => setWlFilter(f.id)}
-                    className={`px-3 py-2 rounded-xl text-xs font-medium border ${
-                      wlFilter === f.id
-                        ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
-                        : 'bg-slate-900 border-slate-800 text-slate-400'
+                    className={`px-3 py-2 rounded-xl text-xs font-medium ${
+                      wlFilter === f.id ? 'mct-btn-tinted' : 'mct-btn-ghost text-slate-400'
                     }`}
                   >
                     {f.label}
@@ -1350,9 +1330,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   onClick={() =>
                     exportWhitelistRosterCsv(filteredWhitelist, wlFilter.toUpperCase())
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl mct-btn-tinted text-xs font-semibold"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
                   CSV
                 </button>
                 <button
@@ -1362,10 +1342,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       filteredWhitelist,
                       wlFilter.toUpperCase(),
                       staffDisplayLabel,
-                      isSuperAdmin ? 'amber' : 'emerald'
+                      isSuperAdmin ? 'amber' : 'sky'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   Export PDF
@@ -1374,10 +1354,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             </div>
 
             {/* Whitelist Table */}
-            <div className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
+            <div className="rounded-2xl mct-surface overflow-hidden">
               <div className="overflow-x-auto max-h-[520px]">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-950 text-slate-400 uppercase text-[10px] sticky top-0">
+                  <thead className="bg-[#060a13] text-slate-400 uppercase text-[10px] sticky top-0 border-b border-white/10">
                     <tr>
                       <th className="px-4 py-3">S/N</th>
                       <th className="px-4 py-3">Full Name</th>
@@ -1386,24 +1366,24 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       <th className="px-4 py-3 text-right">Edit</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800">
+                  <tbody className="divide-y divide-white/5">
                     {filteredWhitelist.map((w) => {
                       const isEditing = editingWlId === w.id;
                       return (
-                        <tr key={w.id} className="hover:bg-slate-800/30">
+                        <tr key={w.id} className="hover:bg-white/[0.03]">
                           <td className="px-4 py-2.5 text-slate-500 font-mono">{w.sn}</td>
                           <td className="px-4 py-2.5">
                             {isEditing ? (
                               <input
                                 value={editWlName}
                                 onChange={(e) => setEditWlName(e.target.value)}
-                                className="w-full px-2 py-1 rounded bg-slate-950 border border-emerald-500 text-white"
+                                className="w-full px-2 py-1 rounded mct-input mct-border-primary"
                               />
                             ) : (
                               <div>
                                 <div className="text-white font-medium">{w.full_name}</div>
                                 {w.flag_reason && (
-                                  <div className="text-[10px] text-amber-400">{w.flag_reason}</div>
+                                  <div className="text-[10px] text-rose-400">{w.flag_reason}</div>
                                 )}
                               </div>
                             )}
@@ -1413,12 +1393,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                               <input
                                 value={editWlReg}
                                 onChange={(e) => setEditWlReg(e.target.value)}
-                                className="w-40 px-2 py-1 rounded bg-slate-950 border border-emerald-500 text-emerald-300"
+                                className="w-40 px-2 py-1 rounded mct-input mct-border-primary mct-text-primary"
                               />
                             ) : (
                               <span
                                 className={
-                                  w.needs_reg_update ? 'text-amber-400' : 'text-emerald-400'
+                                  w.needs_reg_update ? 'text-rose-400' : 'mct-text-primary'
                                 }
                               >
                                 {w.reg_no}
@@ -1427,16 +1407,16 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           </td>
                           <td className="px-4 py-2.5">
                             {w.needs_reg_update ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px]">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full mct-badge-danger text-[10px]">
                                 <AlertTriangle className="w-3 h-3" />
                                 Fix Reg No
                               </span>
                             ) : w.claimed_by ? (
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[10px]">
+                              <span className="px-2 py-0.5 rounded-full mct-badge-primary text-[10px]">
                                 Registered
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[10px]">
+                              <span className="px-2 py-0.5 rounded-full mct-badge-muted text-[10px]">
                                 Whitelisted
                               </span>
                             )}
@@ -1446,13 +1426,13 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                               <div className="inline-flex items-center gap-1.5">
                                 <button
                                   onClick={() => handleSaveWlEdit(w.id)}
-                                  className="p-1 rounded bg-emerald-600 text-white"
+                                  className="p-1 rounded mct-btn-primary"
                                 >
                                   <Check className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   onClick={() => setEditingWlId(null)}
-                                  className="p-1 rounded bg-slate-800 text-slate-300"
+                                  className="p-1 rounded mct-btn-ghost"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                 </button>
@@ -1464,7 +1444,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                                   setEditWlReg(w.reg_no);
                                   setEditWlName(w.full_name);
                                 }}
-                                className="text-slate-400 hover:text-emerald-400"
+                                className="text-slate-400 hover:text-white cursor-pointer"
                                 title="Edit Student Record"
                               >
                                 <Edit3 className="w-3.5 h-3.5 inline" />
@@ -1497,7 +1477,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         {tab === 'requests' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Profile Change Requests */}
-            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+            <div className="rounded-2xl mct-surface p-5 space-y-3">
               <h2 className="text-sm font-bold text-white">Student Profile Update Requests</h2>
               {state.changeRequests.length === 0 ? (
                 <p className="text-xs text-slate-500 py-6 text-center">
@@ -1508,18 +1488,18 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   {state.changeRequests.map((req) => (
                     <div
                       key={req.id}
-                      className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs"
+                      className="p-3.5 rounded-xl mct-inset space-y-2 text-xs"
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-white">
                           {req.full_name} ({req.reg_no})
                         </span>
-                        <span className="capitalize px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">
+                        <span className="capitalize px-2 py-0.5 rounded mct-badge-muted text-[10px]">
                           {req.request_type.replace('_', ' ')}
                         </span>
                       </div>
                       {req.requested_value && (
-                        <div className="text-emerald-400 font-mono">
+                        <div className="mct-text-primary font-mono">
                           New Value: {req.requested_value}
                         </div>
                       )}
@@ -1528,13 +1508,13 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                         <div className="flex gap-2 pt-1">
                           <button
                             onClick={() => handleReviewRequest(req.id, true)}
-                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+                            className="px-3 py-1.5 rounded-lg mct-btn-primary font-semibold"
                           >
                             Approve (Keep Device Lock)
                           </button>
                           <button
                             onClick={() => handleReviewRequest(req.id, false)}
-                            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white"
+                            className="px-3 py-1.5 rounded-lg mct-btn-danger font-semibold"
                           >
                             Reject
                           </button>
@@ -1551,9 +1531,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             </div>
 
             {/* Bound Devices & Emergency Unbind (CR sees students; Super Admin sees CR + students) */}
-            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+            <div className="rounded-2xl mct-surface p-5 space-y-3">
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-emerald-400" />
+                <Smartphone className="w-4 h-4 mct-text-primary" />
                 {isSuperAdmin
                   ? 'Authenticated Course Rep & Student Devices'
                   : 'Authenticated Student Devices & Emergency Reset'}
@@ -1569,13 +1549,13 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     return (
                       <div
                         key={stu.id}
-                        className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-start justify-between gap-2 text-xs"
+                        className="p-3.5 rounded-xl mct-inset flex items-start justify-between gap-2 text-xs"
                       >
                         <div className="space-y-0.5 min-w-0">
                           <div className="font-semibold text-white truncate flex items-center gap-2">
                             <span className="truncate">{stu.full_name}</span>
                             {isCrRow && (
-                              <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[10px] font-mono uppercase shrink-0">
+                              <span className="px-1.5 py-0.5 rounded mct-badge-primary text-[10px] font-mono uppercase shrink-0">
                                 Course Rep
                               </span>
                             )}
@@ -1583,7 +1563,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           <div className="text-slate-300 font-mono text-[11px] truncate">
                             {isCrRow ? 'MCT CR' : stu.reg_no} • {stu.email}
                           </div>
-                          <div className="text-emerald-400 text-[11px]">
+                          <div className="mct-text-primary text-[11px]">
                             Device: <strong>{stu.device_label || 'Not bound yet (locks on 1st login)'}</strong>
                           </div>
                           {stu.device_fingerprint && (
@@ -1600,7 +1580,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                         </div>
                         <button
                           onClick={() => handleUnbindDevice(stu)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold shrink-0"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg mct-btn-tinted font-semibold shrink-0"
                         >
                           <Unlock className="w-3.5 h-3.5" />
                           Reset Device
@@ -1619,7 +1599,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
               {/* Recent Device Authentication Feed (visible to both MCT CR and MCT AD) */}
               {state.securityEvents.some((e) => e.event_type === 'device_authenticated') && (
-                <div className="pt-3 border-t border-slate-800 space-y-2">
+                <div className="pt-3 border-t border-white/10 space-y-2">
                   <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Recent Device Authentications
                   </h3>
@@ -1629,7 +1609,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     .map((ev) => (
                       <div
                         key={ev.id}
-                        className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-[11px] text-slate-300 flex items-start justify-between gap-2"
+                        className="p-2.5 rounded-lg mct-inset text-[11px] text-slate-300 flex items-start justify-between gap-2"
                       >
                         <span>{ev.details}</span>
                         <span className="text-[10px] text-slate-500 shrink-0">
@@ -1656,7 +1636,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* All Accounts & Role Management */}
-              <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+              <div className="rounded-2xl mct-surface p-5 space-y-3">
                 <h2 className="text-sm font-bold text-white">
                   All Accounts & Role Override ({state.users.length})
                 </h2>
@@ -1664,12 +1644,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   {state.users.map((u) => (
                     <div
                       key={u.id}
-                      className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                      className="p-3 rounded-xl mct-inset flex items-center justify-between gap-2 text-xs"
                     >
                       <div className="min-w-0">
                         <div className="font-semibold text-white truncate">{u.full_name}</div>
                         <div className="text-[11px] text-slate-400 truncate">
-                          {u.email} • <span className="uppercase text-emerald-400">{u.role}</span>
+                          {u.email} • <span className="uppercase mct-text-primary font-semibold">{u.role}</span>
                         </div>
                         <div className="text-[10px] text-slate-500 truncate mt-0.5">
                           {u.role === 'super_admin'
@@ -1685,7 +1665,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                             <button
                               onClick={() => handleUnbindDevice(u)}
                               title="Reset Bound Phone"
-                              className="p-1.5 rounded bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                              className="p-1.5 rounded mct-btn-tinted"
                             >
                               <Unlock className="w-3.5 h-3.5" />
                             </button>
@@ -1702,7 +1682,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                                 `Updated role for ${u.full_name} to ${e.target.value}.`
                               )
                             }
-                            className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px] text-white"
+                            className="px-2 py-1 rounded mct-input text-[11px]"
                           >
                             <option value="student">Student</option>
                             <option value="cr">Course Rep</option>
@@ -1711,7 +1691,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           <button
                             onClick={() => handleDeleteUserAccount(u)}
                             title="Delete Account"
-                            className="p-1.5 rounded bg-rose-500/15 text-rose-400 hover:bg-rose-500/25"
+                            className="p-1.5 rounded mct-btn-danger"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1725,7 +1705,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               {/* System Settings */}
               <form
                 onSubmit={handleSaveSettings}
-                className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3.5"
+                className="rounded-2xl mct-surface p-5 space-y-3.5"
               >
                 <h2 className="text-sm font-bold text-white">
                   MCT Geofence & Anti-Proxy Settings
@@ -1735,7 +1715,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   <input
                     value={defaultVenue}
                     onChange={(e) => setDefaultVenue(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                    className="w-full px-3 py-2 rounded-xl mct-input text-xs"
                   />
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -1744,7 +1724,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     <input
                       value={defaultLat}
                       onChange={(e) => setDefaultLat(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                      className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
                     />
                   </div>
                   <div>
@@ -1752,7 +1732,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     <input
                       value={defaultLng}
                       onChange={(e) => setDefaultLng(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                      className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
                     />
                   </div>
                   <div>
@@ -1761,7 +1741,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       type="number"
                       value={defaultRadius}
                       onChange={(e) => setDefaultRadius(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                      className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
                     />
                   </div>
                 </div>
@@ -1775,12 +1755,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     max={48}
                     value={lockoutHours}
                     onChange={(e) => setLockoutHours(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white"
+                    className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                  className="px-4 py-2.5 rounded-xl mct-btn-primary text-xs font-semibold"
                 >
                   Save System Settings
                 </button>
@@ -1788,7 +1768,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             </div>
 
             {/* Security Events Audit Log */}
-            <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+            <div className="rounded-2xl mct-surface p-5 space-y-3">
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-rose-400" />
                 Anti-Proxy Security Audit Log ({state.securityEvents.length})
@@ -1797,22 +1777,33 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 <p className="text-xs text-slate-500">No anti-proxy violations recorded.</p>
               ) : (
                 <div className="space-y-2">
-                  {state.securityEvents.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs flex items-start justify-between gap-2"
-                    >
-                      <div>
-                        <span className="font-mono text-rose-400 uppercase text-[10px]">
-                          {ev.event_type.replace('_', ' ')}
+                  {state.securityEvents.map((ev) => {
+                    const isInfoEvent = [
+                      'device_authenticated',
+                      'portal_unlocked',
+                      'portal_auto_unlocked',
+                    ].includes(ev.event_type);
+                    return (
+                      <div
+                        key={ev.id}
+                        className="p-3 rounded-xl mct-inset text-xs flex items-start justify-between gap-2"
+                      >
+                        <div>
+                          <span
+                            className={`font-mono uppercase text-[10px] font-semibold ${
+                              isInfoEvent ? 'mct-text-primary' : 'text-rose-400'
+                            }`}
+                          >
+                            {ev.event_type.replace(/_/g, ' ')}
+                          </span>
+                          <p className="text-slate-200 mt-0.5">{ev.details}</p>
+                        </div>
+                        <span className="text-[10px] text-slate-500 shrink-0">
+                          {new Date(ev.created_at).toLocaleString()}
                         </span>
-                        <p className="text-slate-200 mt-0.5">{ev.details}</p>
                       </div>
-                      <span className="text-[10px] text-slate-500 shrink-0">
-                        {new Date(ev.created_at).toLocaleString()}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

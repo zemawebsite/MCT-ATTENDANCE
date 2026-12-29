@@ -174,11 +174,11 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
   return (
     <div className="space-y-5">
       {/* Header & Summary */}
-      <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/50 border border-slate-800 p-5 space-y-4">
+      <div className="rounded-2xl mct-surface-hero p-5 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-emerald-400" />
+              <CreditCard className="w-5 h-5 mct-text-primary" />
               Payments & Textbooks
             </h2>
             <p className="text-xs text-slate-400 mt-1">
@@ -190,7 +190,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
             <button
               type="button"
               onClick={() => exportStudentPaymentsClearancePdf(user, items, submissions)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl mct-btn-primary text-xs font-semibold shrink-0"
             >
               <FileText className="w-3.5 h-3.5" />
               Export PDF
@@ -199,17 +199,17 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
         </div>
 
         <div className="grid grid-cols-3 gap-2.5">
-          <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+          <div className="rounded-xl mct-inset p-3">
             <div className="text-[11px] text-slate-400">Available</div>
             <div className="text-xl font-bold text-white mt-0.5">{visibleItems.length}</div>
           </div>
-          <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+          <div className="rounded-xl mct-inset p-3">
             <div className="text-[11px] text-slate-400">In Review</div>
-            <div className="text-xl font-bold text-amber-400 mt-0.5">{pendingCount}</div>
+            <div className="text-xl font-bold text-slate-200 mt-0.5">{pendingCount}</div>
           </div>
-          <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+          <div className="rounded-xl mct-inset p-3">
             <div className="text-[11px] text-slate-400">Verified</div>
-            <div className="text-xl font-bold text-emerald-400 mt-0.5">{verifiedCount}</div>
+            <div className="text-xl font-bold mct-text-primary mt-0.5">{verifiedCount}</div>
           </div>
         </div>
       </div>
@@ -227,10 +227,8 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
-              filter === tab.id
-                ? 'bg-emerald-600 border-emerald-500 text-white'
-                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+              filter === tab.id ? 'mct-btn-primary' : 'mct-btn-ghost'
             }`}
           >
             {tab.label}
@@ -240,7 +238,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
 
       {/* Items List */}
       {visibleItems.length === 0 ? (
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center text-sm text-slate-400">
+        <div className="rounded-2xl mct-surface p-8 text-center text-sm text-slate-400">
           No payment or textbook items posted by your Course Rep yet.
         </div>
       ) : (
@@ -250,18 +248,13 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
             const isTextbook = item.category === 'textbook';
 
             return (
-              <div
-                key={item.id}
-                className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3"
-              >
+              <div key={item.id} className="rounded-2xl mct-surface p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
-                          isTextbook
-                            ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
-                            : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                          isTextbook ? 'mct-badge-primary' : 'mct-badge-muted'
                         }`}
                       >
                         {isTextbook ? (
@@ -271,7 +264,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                           </>
                         ) : (
                           <>
-                            <ShieldCheck className="w-3 h-3" />
+                            <ShieldCheck className="w-3 h-3 mct-text-primary" />
                             Portal / Dept Verification
                           </>
                         )}
@@ -292,7 +285,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                   </div>
 
                   <div className="sm:text-right shrink-0">
-                    <div className="text-lg font-extrabold text-emerald-400 font-mono">
+                    <div className="text-lg font-extrabold mct-text-primary font-mono">
                       {formatNaira(item.amount_ngn)}
                     </div>
                     <div className="text-[11px] text-slate-500">{item.bank_name}</div>
@@ -302,12 +295,12 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                 {/* Submission Status & Review Note */}
                 {sub && (
                   <div
-                    className={`rounded-xl p-3 border text-xs space-y-1 ${
+                    className={`rounded-xl p-3 text-xs space-y-1 ${
                       sub.status === 'approved'
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                        ? 'mct-badge-primary'
                         : sub.status === 'rejected'
-                        ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
-                        : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                        ? 'mct-badge-danger'
+                        : 'mct-badge-muted'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 font-semibold">
@@ -336,12 +329,12 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                       type="button"
                       disabled={previewLoadingId === sub.id}
                       onClick={() => void handleViewOwnReceipt(item, sub)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 transition"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl mct-btn-tinted text-xs font-semibold"
                     >
                       {previewLoadingId === sub.id ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
-                        <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                        <Eye className="w-3.5 h-3.5" />
                       )}
                       View Uploaded Receipt
                     </button>
@@ -356,7 +349,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => openPaymentModal(item)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition ml-auto"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl mct-btn-primary text-xs font-semibold ml-auto"
                       >
                         <Upload className="w-3.5 h-3.5" />
                         {sub ? 'Update Receipt' : 'View Bank & Upload Receipt'}
@@ -371,11 +364,11 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
 
       {/* BANK DETAILS & RECEIPT UPLOAD MODAL */}
       {activeItem && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4 my-auto">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-md rounded-2xl mct-surface p-5 space-y-4 my-auto">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="text-[11px] font-mono uppercase text-emerald-400 font-bold">
+                <span className="text-[11px] font-mono uppercase mct-text-primary font-bold">
                   {activeItem.category === 'textbook'
                     ? activeItem.course_code || 'Course Textbook'
                     : 'Portal Verification'}
@@ -385,24 +378,24 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveItem(null)}
-                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
+                className="p-1.5 rounded-lg mct-btn-ghost"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Official Bank Transfer Box */}
-            <div className="rounded-xl bg-slate-950 border border-emerald-500/30 p-3.5 space-y-2 text-xs">
+            <div className="rounded-xl mct-inset mct-border-primary p-3.5 space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-slate-400 flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <Building2 className="w-3.5 h-3.5 mct-text-primary" />
                   Amount to Transfer
                 </span>
-                <span className="text-base font-extrabold font-mono text-emerald-400">
+                <span className="text-base font-extrabold font-mono mct-text-primary">
                   {formatNaira(activeItem.amount_ngn)}
                 </span>
               </div>
-              <div className="flex items-center justify-between border-t border-slate-800/80 pt-2">
+              <div className="flex items-center justify-between border-t border-white/10 pt-2">
                 <span className="text-slate-400">Bank Name</span>
                 <span className="font-semibold text-white">{activeItem.bank_name}</span>
               </div>
@@ -415,7 +408,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleCopyAccount(activeItem.account_number)}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded mct-btn-tinted text-[10px] font-semibold"
                   >
                     {copiedAcct ? (
                       <>
@@ -440,7 +433,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
             </div>
 
             {formError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs flex items-start gap-2">
+              <div className="p-3 rounded-xl mct-badge-danger text-xs flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                 <span>{formError}</span>
               </div>
@@ -448,14 +441,14 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
 
             {formSuccess ? (
               <div className="space-y-3">
-                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <div className="p-3.5 rounded-xl mct-badge-primary text-xs flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 mct-text-primary shrink-0 mt-0.5" />
                   <span>{formSuccess}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveItem(null)}
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                  className="w-full py-2.5 rounded-xl mct-btn-primary text-xs font-semibold"
                 >
                   Done
                 </button>
@@ -472,7 +465,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                     value={senderName}
                     onChange={(e) => setSenderName(e.target.value)}
                     placeholder="e.g. Chukwuemeka John O."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl mct-input text-xs"
                   />
                 </div>
 
@@ -487,7 +480,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                     value={txRef}
                     onChange={(e) => setTxRef(e.target.value)}
                     placeholder="e.g. 0000132612291045..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl mct-input text-xs font-mono"
                   />
                 </div>
 
@@ -495,7 +488,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                   <label className="text-xs font-medium text-slate-300">
                     Upload Bank Receipt (Screenshot or PDF)
                   </label>
-                  <label className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl bg-slate-950 border border-dashed border-slate-700 hover:border-emerald-500/60 cursor-pointer text-center transition">
+                  <label className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl mct-inset border border-dashed border-white/15 hover:border-[var(--mct-primary)] cursor-pointer text-center transition">
                     <input
                       type="file"
                       accept="image/*,application/pdf"
@@ -503,7 +496,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                       className="hidden"
                     />
                     {compressing ? (
-                      <div className="flex items-center gap-2 text-xs text-emerald-400">
+                      <div className="flex items-center gap-2 text-xs mct-text-primary">
                         <Loader2 className="w-4 h-4 animate-spin" />
                         Optimizing receipt for fast upload...
                       </div>
@@ -513,12 +506,12 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                           <img
                             src={preparedFile.dataUrl}
                             alt="Receipt preview"
-                            className="max-h-32 mx-auto rounded-lg border border-slate-800 object-contain"
+                            className="max-h-32 mx-auto rounded-lg border border-white/10 object-contain"
                           />
                         ) : (
-                          <FileText className="w-7 h-7 text-emerald-400 mx-auto" />
+                          <FileText className="w-7 h-7 mct-text-primary mx-auto" />
                         )}
-                        <div className="text-xs font-medium text-emerald-300">
+                        <div className="text-xs font-medium mct-text-primary">
                           {preparedFile.fileName} (
                           {Math.max(1, Math.round(preparedFile.compressedBytes / 1024))} KB ready)
                         </div>
@@ -526,7 +519,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                       </div>
                     ) : (
                       <>
-                        <Upload className="w-5 h-5 text-emerald-400" />
+                        <Upload className="w-5 h-5 mct-text-primary" />
                         <span className="text-xs text-slate-300 font-medium">
                           Tap to select transfer screenshot or PDF
                         </span>
@@ -541,7 +534,7 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
                 <button
                   type="submit"
                   disabled={submitting || compressing}
-                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-xs flex items-center justify-center gap-2 transition"
+                  className="w-full py-3 rounded-xl mct-btn-primary font-semibold text-xs flex items-center justify-center gap-2"
                 >
                   {submitting ? (
                     <>
@@ -563,19 +556,19 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
 
       {/* PRIVATE RECEIPT VIEWER MODAL */}
       {previewReceipt && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-2xl mct-surface p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-white truncate">{previewReceipt.title}</h3>
               <button
                 type="button"
                 onClick={() => setPreviewReceipt(null)}
-                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
+                className="p-1.5 rounded-lg mct-btn-ghost"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="max-h-[72vh] overflow-auto rounded-xl bg-slate-950 border border-slate-800 p-2 flex items-center justify-center">
+            <div className="max-h-[72vh] overflow-auto rounded-xl mct-inset p-2 flex items-center justify-center">
               {previewReceipt.mime === 'application/pdf' ? (
                 <iframe
                   src={previewReceipt.dataUrl}

@@ -403,7 +403,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
   })();
 
   return (
-    <div className="min-h-[100dvh] w-full bg-white sm:bg-slate-950 flex flex-col sm:items-center sm:justify-center sm:p-6 lg:p-10 relative overflow-x-hidden">
+    <div className="min-h-[100dvh] w-full bg-white sm:bg-[#05080f] flex flex-col sm:items-center sm:justify-center sm:p-6 lg:p-10 relative overflow-x-hidden">
       {/* Ambient Desktop/Tablet Backdrop Glow */}
       <div
         className="hidden sm:block pointer-events-none fixed -top-32 -left-24 w-96 h-96 rounded-full blur-3xl opacity-25"
@@ -727,12 +727,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                     {signupStep === 2 && (
                       <div className="space-y-4 py-1">
                         {/* Verified Student Identity Pill Card */}
-                        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
-                          <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                        <div className={`p-3.5 rounded-2xl border flex items-start gap-3 ${theme.accentSoftBg} ${theme.accentSoftBorder}`}>
+                          <div
+                            className="w-8 h-8 rounded-xl text-white flex items-center justify-center shrink-0 mt-0.5"
+                            style={{ background: 'var(--mct-grad-btn)' }}
+                          >
                             <User className="w-4 h-4" />
                           </div>
                           <div className="text-xs">
-                            <div className="text-emerald-700 font-bold">Student Verified</div>
+                            <div className={`font-bold ${theme.accentText}`}>Student Verified</div>
                             <div className="text-slate-900 font-extrabold text-sm mt-0.5">
                               {fullName}
                             </div>
@@ -882,24 +885,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                 <div className="space-y-4 animate-step-forward">
                   <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3 text-xs text-slate-600 leading-relaxed">
                     <div className="flex items-start gap-2.5">
-                      <span className="font-mono font-extrabold text-emerald-600">1.</span>
+                      <span className={`font-mono font-extrabold ${theme.accentText}`}>1.</span>
                       <p>
                         <strong className="text-slate-900">
                           Strict 1-Device-to-1-Account Binding:
                         </strong>{' '}
                         Once verified, your MCT AS account is permanently bound to this device (
-                        <span className="text-emerald-700 font-semibold">
+                        <span className={`font-semibold ${theme.accentText}`}>
                           {fp?.label || 'This Device'}
                         </span>
                         , ID{' '}
-                        <span className="font-mono text-emerald-700 font-semibold">
+                        <span className={`font-mono font-semibold ${theme.accentText}`}>
                           {fp?.shortId || '...'}
                         </span>
                         ). Your device details will be registered with your Course Rep.
                       </p>
                     </div>
                     <div className="flex items-start gap-2.5">
-                      <span className="font-mono font-extrabold text-emerald-600">2.</span>
+                      <span className={`font-mono font-extrabold ${theme.accentText}`}>2.</span>
                       <p>
                         <strong className="text-rose-600">
                           Zero Proxy Attendance (6-Hour Lockout):
@@ -911,7 +914,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                       </p>
                     </div>
                     <div className="flex items-start gap-2.5">
-                      <span className="font-mono font-extrabold text-emerald-600">3.</span>
+                      <span className={`font-mono font-extrabold ${theme.accentText}`}>3.</span>
                       <p>
                         <strong className="text-slate-900">
                           Geofenced & Active Class Window:
@@ -922,7 +925,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                       </p>
                     </div>
                     <div className="flex items-start gap-2.5">
-                      <span className="font-mono font-extrabold text-emerald-600">4.</span>
+                      <span className={`font-mono font-extrabold ${theme.accentText}`}>4.</span>
                       <p>
                         <strong className="text-slate-900">Lost or Damaged Phone:</strong> Contact
                         your Course Rep for an Emergency Device Reset.
@@ -930,12 +933,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ portal, onAuthenticated 
                     </div>
                   </div>
 
-                  <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs text-slate-700 cursor-pointer">
+                  <label className={`flex items-start gap-3 p-3.5 rounded-2xl border text-xs text-slate-700 cursor-pointer ${theme.accentSoftBg} ${theme.accentSoftBorder}`}>
                     <input
                       type="checkbox"
                       checked={policyAccepted}
                       onChange={(e) => setPolicyAccepted(e.target.checked)}
-                      className="mt-0.5 w-4 h-4 rounded border-slate-300 accent-emerald-600 shrink-0"
+                      style={{ accentColor: 'var(--mct-primary)' }}
+                      className="mt-0.5 w-4 h-4 rounded border-slate-300 shrink-0"
                     />
                     <span className="font-medium leading-relaxed">
                       I have read and agree to the MCT AS Student Portal Instructions and

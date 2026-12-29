@@ -23,7 +23,7 @@ const THEME_COLORS: Record<
 > = {
   emerald: {
     dark: { r: 6, g: 78, b: 59 },
-    primary: { r: 5, g: 150, b: 105 },
+    primary: { r: 13, g: 148, b: 104 },
     soft: { r: 236, g: 253, b: 245 },
     watermark: { r: 6, g: 95, b: 70 },
   },
