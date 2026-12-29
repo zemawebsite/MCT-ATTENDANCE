@@ -11,6 +11,7 @@ import {
   Download,
   Edit3,
   FileSpreadsheet,
+  FileText,
   FolderOpen,
   KeyRound,
   LogOut,
@@ -41,10 +42,18 @@ import {
   type SystemSoundType,
 } from '../lib/sound';
 import {
+  exportCourseStorageCsv,
   exportDailyCombinedAttendanceCsv,
   exportLectureAttendanceCsv,
+  exportWhitelistRosterCsv,
   parseWhitelistCsv,
 } from '../lib/csv';
+import {
+  exportCourseStoragePdf,
+  exportDailyCombinedAttendancePdf,
+  exportLectureAttendancePdf,
+  exportWhitelistRosterPdf,
+} from '../lib/pdf';
 import { normalizeRegNo } from '../lib/fingerprint';
 import { captureCurrentPosition } from '../lib/geo';
 import {
@@ -933,29 +942,78 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   Course Attendance Storage ({courseBuckets.length} Courses)
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {courseBuckets.map((c) => (
-                    <button
-                      key={c.course_code}
-                      type="button"
-                      onClick={() => setSelectedLectureId(c.latestLectureId)}
-                      className="text-left rounded-xl bg-slate-900 hover:bg-slate-800/80 border border-slate-800 p-3.5 transition space-y-1"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-emerald-400">
-                          {c.course_code}
-                        </span>
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
-                          {c.checkins} records
-                        </span>
+                  {courseBuckets.map((c) => {
+                    const courseLecs = state.lectures.filter(
+                      (l) => l.course_code.toUpperCase() === c.course_code
+                    );
+                    const courseLecIds = new Set(courseLecs.map((l) => l.id));
+                    const courseRecs = state.attendance.filter((a) =>
+                      courseLecIds.has(a.lecture_id)
+                    );
+                    return (
+                      <div
+                        key={c.course_code}
+                        onClick={() => setSelectedLectureId(c.latestLectureId)}
+                        className="text-left rounded-xl bg-slate-900 hover:bg-slate-800/80 border border-slate-800 p-3.5 transition space-y-2 cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-xs font-bold text-emerald-400">
+                            {c.course_code}
+                          </span>
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                            {c.checkins} records
+                          </span>
+                        </div>
+                        <div className="text-xs text-white font-medium truncate">
+                          {c.course_title}
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <span className="text-[11px] text-slate-400">
+                            {c.sessions} session(s)
+                          </span>
+                          <div
+                            className="flex items-center gap-1.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                exportCourseStorageCsv(
+                                  c.course_code,
+                                  c.course_title,
+                                  courseLecs,
+                                  courseRecs
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-200"
+                              title="Export Course Storage CSV"
+                            >
+                              <FileSpreadsheet className="w-3 h-3 text-emerald-400" />
+                              CSV
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                exportCourseStoragePdf(
+                                  c.course_code,
+                                  c.course_title,
+                                  courseLecs,
+                                  courseRecs,
+                                  `${user.full_name} (${appShortName})`,
+                                  isSuperAdmin ? 'amber' : 'emerald'
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300"
+                              title="Export Watermarked Course PDF"
+                            >
+                              <FileText className="w-3 h-3" />
+                              PDF
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-xs text-white font-medium truncate">
-                        {c.course_title}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {c.sessions} lecture session(s) stored
-                      </div>
-                    </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -975,19 +1033,35 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   ))}
                 </select>
                 {selectedLecture && (
-                  <button
-                    onClick={() =>
-                      exportLectureAttendanceCsv(selectedLecture, selectedLectureRecords)
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Export Lecture CSV
-                  </button>
+                  <>
+                    <button
+                      onClick={() =>
+                        exportLectureAttendanceCsv(selectedLecture, selectedLectureRecords)
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+                      Lecture CSV
+                    </button>
+                    <button
+                      onClick={() =>
+                        exportLectureAttendancePdf(
+                          selectedLecture,
+                          selectedLectureRecords,
+                          `${user.full_name} (${appShortName})`,
+                          isSuperAdmin ? 'amber' : 'emerald'
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      Lecture PDF
+                    </button>
+                  </>
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <input
                   type="date"
                   value={exportDate}
@@ -998,10 +1072,25 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   onClick={() =>
                     exportDailyCombinedAttendanceCsv(exportDate, state.lectures, state.attendance)
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  Export Combined Day CSV
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-sky-400" />
+                  Day CSV
+                </button>
+                <button
+                  onClick={() =>
+                    exportDailyCombinedAttendancePdf(
+                      exportDate,
+                      state.lectures,
+                      state.attendance,
+                      `${user.full_name} (${appShortName})`,
+                      isSuperAdmin ? 'amber' : 'sky'
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Day PDF
                 </button>
               </div>
             </div>
@@ -1113,7 +1202,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           </div>
         )}
 
-        {/* TAB 3: MASTER WHITELIST (170 ESUT MCT STUDENTS) */}
+        {/* TAB 3: MASTER WHITELIST (170+ MCT STUDENTS) */}
         {tab === 'whitelist' && (
           <div className="space-y-4">
             {/* Add Unlisted Student + Bulk CSV */}
@@ -1163,7 +1252,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white"
                 />
               </div>
-              <div className="flex gap-1.5">
+              <div className="flex gap-1.5 flex-wrap">
                 {(
                   [
                     { id: 'all', label: `All (${state.whitelist.length})` },
@@ -1186,6 +1275,31 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     {f.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportWhitelistRosterCsv(filteredWhitelist, wlFilter.toUpperCase())
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+                  CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportWhitelistRosterPdf(
+                      filteredWhitelist,
+                      wlFilter.toUpperCase(),
+                      `${user.full_name} (${appShortName})`,
+                      isSuperAdmin ? 'amber' : 'emerald'
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Export PDF
+                </button>
               </div>
             </div>
 
@@ -1302,6 +1416,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           <StaffPaymentsPanel
             portal={portal}
             isSuperAdmin={isSuperAdmin}
+            staffLabel={`${user.full_name} (${appShortName})`}
             items={state.paymentItems || []}
             submissions={state.paymentSubmissions || []}
             runAction={runAction}

@@ -180,3 +180,69 @@ export function exportPaymentSubmissionsCsv(
   const safeName = title.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 42);
   downloadCsv(`MCT_Payments_${safeName}.csv`, headers, rows);
 }
+
+
+export function exportCourseStorageCsv(
+  courseCode: string,
+  courseTitle: string,
+  courseLectures: Lecture[],
+  courseRecords: AttendanceRecord[]
+): void {
+  const lecMap = new Map(courseLectures.map((l) => [l.id, l]));
+  const sorted = [...courseRecords].sort((a, b) =>
+    b.checked_in_at.localeCompare(a.checked_in_at)
+  );
+  const headers = [
+    'S/N',
+    'Registration Number',
+    'Full Name',
+    'Course Code',
+    'Course Title',
+    'Lecture Date',
+    'Check-In Timestamp',
+    'Mode',
+    'Distance (m)',
+    'Notes',
+  ];
+  const rows = sorted.map((r, idx) => {
+    const lec = lecMap.get(r.lecture_id);
+    return [
+      idx + 1,
+      r.reg_no,
+      r.full_name,
+      courseCode,
+      courseTitle,
+      lec?.lecture_date ?? '',
+      new Date(r.checked_in_at).toLocaleString(),
+      r.mode,
+      r.distance_m ?? '',
+      r.notes ?? '',
+    ];
+  });
+  const safeCode = courseCode.replace(/[^a-zA-Z0-9_-]/g, '_');
+  downloadCsv(`MCT_${safeCode}_Course_Storage_Attendance.csv`, headers, rows);
+}
+
+export function exportWhitelistRosterCsv(
+  students: Array<{
+    sn: number;
+    reg_no: string;
+    full_name: string;
+    needs_reg_update?: boolean;
+    flag_reason?: string;
+    claimed_by?: string | null;
+  }>,
+  filterLabel = 'All'
+): void {
+  const sorted = [...students].sort((a, b) => a.sn - b.sn);
+  const headers = ['S/N', 'Registration Number', 'Official Full Name', 'Portal Status', 'Flag / Notes'];
+  const rows = sorted.map((s) => [
+    s.sn,
+    s.reg_no,
+    s.full_name,
+    s.needs_reg_update ? 'FLAGGED' : s.claimed_by ? 'REGISTERED' : 'WHITELISTED',
+    s.flag_reason ?? '',
+  ]);
+  const safeFilter = filterLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
+  downloadCsv(`MCT_Master_Whitelist_${safeFilter}.csv`, headers, rows);
+}

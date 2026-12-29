@@ -6,6 +6,7 @@ import {
   Clock,
   CloudOff,
   CreditCard,
+  FileText,
   History,
   Home,
   Loader2,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 import { getDeviceFingerprint } from '../lib/fingerprint';
 import { captureCurrentPosition, evaluateGeofence } from '../lib/geo';
+import { exportStudentAttendanceTranscriptPdf } from '../lib/pdf';
 import {
   completeApprovedPasswordChange,
   submitAttendanceCheckIn,
@@ -556,6 +558,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {/* PAYMENTS & TEXTBOOKS TAB (Independent from attendance check-in) */}
         {tab === 'payments' && (
           <StudentPaymentsPanel
+            user={user}
             items={state.paymentItems || []}
             submissions={state.paymentSubmissions || []}
             onRefresh={onRefresh}
@@ -565,7 +568,21 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {/* HISTORY TAB */}
         {tab === 'history' && (
           <div className="space-y-4">
-            <h2 className="text-base font-semibold text-white">My Attendance History</h2>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="text-base font-semibold text-white">My Attendance History</h2>
+              {myAttendance.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportStudentAttendanceTranscriptPdf(user, state.lectures, myAttendance)
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Download Attendance PDF
+                </button>
+              )}
+            </div>
             {myAttendance.length === 0 ? (
               <div className="rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center text-sm text-slate-400">
                 You haven't checked into any lectures yet.

@@ -16,6 +16,11 @@ export default defineConfig({
         mctCr: 'mct-cr/index.html',
         mctAd: 'mct-ad/index.html',
       },
+      output: {
+        manualChunks: {
+          pdfEngine: ['jspdf', 'jspdf-autotable'],
+        },
+      },
     },
   },
   plugins: [
@@ -34,6 +39,7 @@ export default defineConfig({
         'icon-mct-ad-512.png',
       ],
       workbox: {
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         inlineWorkboxRuntime: true,
         skipWaiting: true,
         clientsClaim: true,

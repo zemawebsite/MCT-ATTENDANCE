@@ -16,20 +16,23 @@ import {
   X,
 } from 'lucide-react';
 import { fetchPrivatePaymentReceipt, submitPaymentReceiptRequest } from '../lib/api';
+import { exportStudentPaymentsClearancePdf } from '../lib/pdf';
 import {
   formatNaira,
   prepareReceiptForUpload,
   type PreparedReceiptFile,
 } from '../lib/receipt';
-import type { PaymentItem, PaymentSubmission } from '../types';
+import type { PaymentItem, PaymentSubmission, UserProfile } from '../types';
 
 interface StudentPaymentsPanelProps {
+  user: UserProfile;
   items: PaymentItem[];
   submissions: PaymentSubmission[];
   onRefresh: () => Promise<void>;
 }
 
 export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
+  user,
   items,
   submissions,
   onRefresh,
@@ -183,6 +186,16 @@ export const StudentPaymentsPanel: React.FC<StudentPaymentsPanelProps> = ({
               verification.
             </p>
           </div>
+          {submissions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => exportStudentPaymentsClearancePdf(user, items, submissions)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 transition"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Export PDF
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-3 gap-2.5">

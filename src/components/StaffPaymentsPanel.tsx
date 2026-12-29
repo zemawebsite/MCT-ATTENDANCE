@@ -8,6 +8,7 @@ import {
   CreditCard,
   Eye,
   FileSpreadsheet,
+  FileText,
   Loader2,
   PlusCircle,
   Power,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { fetchPrivatePaymentReceipt, type PortalKind } from '../lib/api';
 import { exportPaymentSubmissionsCsv } from '../lib/csv';
+import { exportPaymentSubmissionsPdf } from '../lib/pdf';
 import { formatNaira } from '../lib/receipt';
 import type { SystemSoundType } from '../lib/sound';
 import type {
@@ -31,6 +33,7 @@ import type {
 interface StaffPaymentsPanelProps {
   portal: PortalKind;
   isSuperAdmin: boolean;
+  staffLabel: string;
   items: PaymentItem[];
   submissions: PaymentSubmission[];
   runAction: (
@@ -43,6 +46,7 @@ interface StaffPaymentsPanelProps {
 export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
   portal,
   isSuperAdmin,
+  staffLabel,
   items,
   submissions,
   runAction,
@@ -419,10 +423,28 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                           type="button"
                           disabled={itemSubs.length === 0}
                           onClick={() => exportPaymentSubmissionsCsv(item.title, itemSubs)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/30 text-[11px] text-sky-300 disabled:opacity-40"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200 disabled:opacity-40"
                         >
-                          <FileSpreadsheet className="w-3 h-3" />
-                          Export CSV
+                          <FileSpreadsheet className="w-3 h-3 text-sky-400" />
+                          CSV
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={itemSubs.length === 0}
+                          onClick={() =>
+                            exportPaymentSubmissionsPdf(
+                              item.title,
+                              itemSubs,
+                              staffLabel,
+                              item,
+                              isSuperAdmin ? 'amber' : 'sky'
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/30 text-[11px] font-semibold text-sky-300 disabled:opacity-40"
+                        >
+                          <FileText className="w-3 h-3" />
+                          PDF
                         </button>
 
                         {isSuperAdmin && (
@@ -464,21 +486,41 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
             </div>
 
             {filteredSubmissions.length > 0 && (
-              <button
-                type="button"
-                onClick={() =>
-                  exportPaymentSubmissionsCsv(
-                    itemFilter === 'all'
-                      ? 'All_Filtered_Payments'
-                      : itemMap.get(itemFilter)?.title || 'Filtered_Payments',
-                    filteredSubmissions
-                  )
-                }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shrink-0"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                Export View CSV
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportPaymentSubmissionsCsv(
+                      itemFilter === 'all'
+                        ? 'All_Filtered_Payments'
+                        : itemMap.get(itemFilter)?.title || 'Filtered_Payments',
+                      filteredSubmissions
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-sky-400" />
+                  CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportPaymentSubmissionsPdf(
+                      itemFilter === 'all'
+                        ? 'All Filtered Payments'
+                        : itemMap.get(itemFilter)?.title || 'Filtered Payments',
+                      filteredSubmissions,
+                      staffLabel,
+                      itemFilter === 'all' ? null : itemMap.get(itemFilter) || null,
+                      isSuperAdmin ? 'amber' : 'sky'
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Export PDF
+                </button>
+              </div>
             )}
           </div>
 
