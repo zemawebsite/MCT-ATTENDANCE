@@ -45,7 +45,9 @@ import type {
   OfflinePendingCheckIn,
   UserProfile,
 } from '../types';
+import { usePortalTheme } from '../lib/theme';
 import { LiquidCapsuleNav } from './LiquidCapsuleNav';
+import { LiquidThemeToggle } from './LiquidThemeToggle';
 import { StudentPaymentsPanel } from './StudentPaymentsPanel';
 
 interface StudentDashboardProps {
@@ -87,6 +89,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 }) => {
   const [tab, setTab] = useState<StudentTab>('home');
   const [searchQuery, setSearchQuery] = useState('');
+  const { theme: portalTheme, changeTheme } = usePortalTheme('student');
 
   // Check-in modal state
   const [selectedLecture, setSelectedLecture] = useState<Lecture | null>(null);
@@ -402,12 +405,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   };
 
   return (
-    <div className="min-h-screen mct-canvas text-slate-100 pb-32">
+    <div className="min-h-screen overflow-x-hidden mct-canvas text-slate-100 pb-32">
       {/* Top Header */}
-      <header className="sticky top-0 z-20 mct-header px-4 py-3">
-        <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-20 mct-header px-3.5 sm:px-4 py-3">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-extrabold uppercase tracking-wider mct-text-primary">
                 MCT AS
               </span>
@@ -417,28 +420,38 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 }`}
               >
                 {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-                {isOnline ? 'Online' : 'Offline Mode'}
+                {isOnline ? 'Online' : 'Offline'}
               </span>
             </div>
-            <p className="text-xs text-slate-400 font-mono">{user.reg_no}</p>
+            <p className="text-[11px] text-slate-400 font-mono truncate mt-0.5">
+              {user.reg_no}
+            </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {!notifyDone && (
               <button
                 type="button"
                 onClick={() => void handleEnableStudentAlerts()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg mct-btn-primary text-xs font-semibold"
+                aria-label="Enable Alerts"
+                title="Enable Alerts"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-full mct-btn-primary shrink-0"
               >
-                <Bell className="w-3.5 h-3.5" />
-                Enable Alerts
+                <Bell className="w-4 h-4" />
               </button>
             )}
+            <LiquidThemeToggle
+              theme={portalTheme}
+              onToggle={changeTheme}
+              size="sm"
+            />
             <button
+              type="button"
               onClick={onLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg mct-btn-ghost text-xs"
+              aria-label="Sign Out"
+              title="Sign Out"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-full mct-btn-ghost shrink-0"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
+              <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>

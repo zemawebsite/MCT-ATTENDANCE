@@ -100,7 +100,7 @@ export function LiquidCapsuleNav<T extends string>({
                 className={`relative z-10 py-2.5 px-1 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold tracking-tight transition-all duration-200 cursor-pointer ${
                   isActive
                     ? 'mct-text-primary scale-[1.03]'
-                    : 'text-slate-400/90 hover:text-slate-200 active:scale-95'
+                    : 'text-slate-400 hover:text-white active:scale-95'
                 }`}
               >
                 <span className="relative flex items-center justify-center">

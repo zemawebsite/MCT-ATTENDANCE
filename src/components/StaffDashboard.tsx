@@ -29,19 +29,16 @@ import {
   UserCheck,
   UserPlus,
   Users,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import {
   enableSoundAndNotifications,
   isNotificationsSetupDone,
-  isSoundEnabled,
   playSystemSound,
   sendLiveNotification,
-  setSoundEnabled,
   type SystemSoundType,
 } from '../lib/sound';
+import { usePortalTheme } from '../lib/theme';
 import {
   exportCourseStorageCsv,
   exportDailyCombinedAttendanceCsv,
@@ -119,40 +116,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const staffDisplayLabel = isSuperAdmin ? 'Admin (MCT AD)' : `${user.full_name} (${appShortName})`;
   const [tab, setTab] = useState<StaffTab>('schedule');
   const [toast, setToast] = useState<string | null>(null);
-  const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
-  const [adminTheme, setAdminTheme] = useState<'dark' | 'light'>(() => {
-    if (!isSuperAdmin) return 'dark';
-    try {
-      return localStorage.getItem('mct_ad_theme_mode') === 'light' ? 'light' : 'dark';
-    } catch {
-      return 'dark';
-    }
-  });
+  const { theme: portalTheme, changeTheme } = usePortalTheme(portal);
   const [notifySetupDone, setNotifySetupDone] = useState<boolean>(() =>
     isNotificationsSetupDone()
   );
-
-  // Sync Liquid Theme Mode strictly on Super Admin (MCT AD) dashboard first
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    if (!isSuperAdmin) {
-      document.documentElement.dataset.theme = 'dark';
-      return;
-    }
-    document.documentElement.dataset.theme = adminTheme;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute('content', adminTheme === 'light' ? '#f4efe6' : '#78350f');
-    }
-    try {
-      localStorage.setItem('mct_ad_theme_mode', adminTheme);
-    } catch {
-      // Ignore storage quota errors
-    }
-    return () => {
-      document.documentElement.dataset.theme = 'dark';
-    };
-  }, [isSuperAdmin, adminTheme]);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(() => {
     return detectStandaloneMode() || isPortalMarkedInstalled(portal);
@@ -279,13 +246,6 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     setTimeout(() => setToast(null), 4000);
   };
 
-  const handleToggleSound = () => {
-    const next = !soundOn;
-    setSoundOn(next);
-    setSoundEnabled(next);
-    if (next) playSystemSound('notify');
-  };
-
   const handleInstallApp = async () => {
     if (installPrompt) {
       await installPrompt.prompt();
@@ -303,7 +263,6 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
   const handleEnableNotifications = async () => {
     await enableSoundAndNotifications();
-    setSoundOn(true);
     setNotifySetupDone(true);
     setToast(`Live sound & notifications enabled for ${appShortName}!`);
     setTimeout(() => setToast(null), 4000);
@@ -724,54 +683,39 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const trashCount = (state.trash || []).length;
 
   return (
-    <div className="min-h-screen mct-canvas text-slate-100 pb-12">
-      {/* Header */}
-      <header className="sticky top-0 z-20 mct-header px-4 py-3">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center mct-badge-primary">
+    <div className="min-h-screen overflow-x-hidden mct-canvas text-slate-100 pb-12">
+      {/* Clean Responsive Header (Zero overflow on mobile) */}
+      <header className="sticky top-0 z-20 mct-header px-3.5 sm:px-4 py-3">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center mct-badge-primary shrink-0">
               <Shield className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-white">
-                  {isSuperAdmin ? 'MCT AD — Super Admin' : 'MCT CR — Course Rep'}
-                </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold mct-badge-primary">
-                  {isSuperAdmin ? 'MCT AD' : 'MCT CR'}
-                </span>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-white truncate leading-tight">
+                {isSuperAdmin ? 'Super Admin' : 'Course Rep'}
               </div>
-              <p className="text-xs text-slate-400">{user.email}</p>
+              <p className="text-[11px] text-slate-400 truncate leading-tight mt-0.5">
+                {user.email}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {isSuperAdmin && (
-              <LiquidThemeToggle
-                theme={adminTheme}
-                onToggle={setAdminTheme}
-                size="sm"
-              />
-            )}
+          <div className="flex items-center gap-2 shrink-0">
+            <LiquidThemeToggle
+              theme={portalTheme}
+              onToggle={changeTheme}
+              size="sm"
+            />
 
             <button
               type="button"
-              onClick={handleToggleSound}
-              title={soundOn ? 'System sounds ON (click to mute)' : 'System sounds muted (click to enable)'}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium ${
-                soundOn ? 'mct-btn-tinted' : 'mct-btn-ghost text-slate-400'
-              }`}
-            >
-              {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{soundOn ? 'Sound On' : 'Muted'}</span>
-            </button>
-
-            <button
               onClick={onLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg mct-btn-ghost text-xs font-medium"
+              aria-label="Sign Out"
+              title="Sign Out"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-full mct-btn-ghost shrink-0"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
+              <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -982,14 +926,14 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   value={courseCode}
                   onChange={(e) => setCourseCode(e.target.value)}
                   placeholder="Course Code (MCT 101)"
-                  className="px-3 py-2 rounded-xl mct-input text-xs"
+                  className="w-full min-w-0 px-3 py-2 rounded-xl mct-input text-xs"
                 />
                 <input
                   type="date"
                   required
                   value={lectureDate}
                   onChange={(e) => setLectureDate(e.target.value)}
-                  className="px-3 py-2 rounded-xl mct-input text-xs"
+                  className="w-full min-w-0 px-3 py-2 rounded-xl mct-input text-xs"
                 />
               </div>
 
@@ -1006,33 +950,33 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   value={lecturerName}
                   onChange={(e) => setLecturerName(e.target.value)}
                   placeholder="Lecturer Name"
-                  className="px-3 py-2 rounded-xl mct-input text-xs"
+                  className="w-full min-w-0 px-3 py-2 rounded-xl mct-input text-xs"
                 />
                 <input
                   value={venueName}
                   onChange={(e) => setVenueName(e.target.value)}
                   placeholder="Venue / Lecture Hall"
-                  className="px-3 py-2 rounded-xl mct-input text-xs"
+                  className="w-full min-w-0 px-3 py-2 rounded-xl mct-input text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <div>
+                <div className="min-w-0">
                   <label className="text-[10px] text-slate-400">Start Time</label>
                   <input
                     type="time"
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl mct-input text-xs"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl mct-input text-xs"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="text-[10px] text-slate-400">End Time</label>
                   <input
                     type="time"
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl mct-input text-xs"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl mct-input text-xs"
                   />
                 </div>
               </div>
