@@ -45,6 +45,7 @@ import type {
   OfflinePendingCheckIn,
   UserProfile,
 } from '../types';
+import { LiquidCapsuleNav } from './LiquidCapsuleNav';
 import { StudentPaymentsPanel } from './StudentPaymentsPanel';
 
 interface StudentDashboardProps {
@@ -401,7 +402,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   };
 
   return (
-    <div className="min-h-screen mct-canvas text-slate-100 pb-24">
+    <div className="min-h-screen mct-canvas text-slate-100 pb-32">
       {/* Top Header */}
       <header className="sticky top-0 z-20 mct-header px-4 py-3">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
@@ -496,7 +497,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
         {/* Toast Alert for Live Updates */}
         {paymentToast && (
-          <div className="fixed bottom-20 right-4 left-4 sm:left-auto sm:w-96 z-40 rounded-2xl mct-surface mct-border-primary p-3.5 shadow-2xl flex items-start justify-between gap-2.5 animate-step-forward">
+          <div className="fixed bottom-24 right-4 left-4 sm:left-auto sm:w-96 z-40 rounded-2xl mct-surface mct-border-primary p-3.5 shadow-2xl flex items-start justify-between gap-2.5 animate-step-forward">
             <div className="flex items-start gap-2.5 text-xs">
               <Bell className="w-4 h-4 mct-text-primary shrink-0 mt-0.5" />
               <div>
@@ -1073,41 +1074,26 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         </div>
       )}
 
-      {/* Bottom Mobile Navigation */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 mct-header border-t border-white/10">
-        <div className="max-w-3xl mx-auto grid grid-cols-5">
-          {(
-            [
-              { id: 'home', label: 'Home', icon: Home },
-              { id: 'lectures', label: 'Lectures', icon: BookOpen },
-              { id: 'payments', label: 'Payments', icon: CreditCard },
-              { id: 'history', label: 'History', icon: History },
-              { id: 'account', label: 'Account', icon: User },
-            ] as const
-          ).map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => {
-                if (id === 'payments') handleOpenPaymentsTab();
-                else setTab(id);
-              }}
-              className={`relative py-3 flex flex-col items-center gap-1 text-[11px] font-medium transition cursor-pointer ${
-                tab === id ? 'mct-text-primary' : 'text-slate-500 hover:text-slate-300'
-              }`}
-            >
-              <div className="relative">
-                <Icon className="w-5 h-5" />
-                {id === 'payments' && unseenPaymentItems.length > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full mct-badge-solid text-[10px] font-extrabold flex items-center justify-center shadow">
-                    {unseenPaymentItems.length}
-                  </span>
-                )}
-              </div>
-              {label}
-            </button>
-          ))}
-        </div>
-      </nav>
+      {/* Floating Liquid-Glass Capsule Navigation with Sliding Pill */}
+      <LiquidCapsuleNav
+        activeId={tab}
+        onSelect={(id) => {
+          if (id === 'payments') handleOpenPaymentsTab();
+          else setTab(id);
+        }}
+        items={[
+          { id: 'home', label: 'Home', icon: Home },
+          { id: 'lectures', label: 'Lectures', icon: BookOpen },
+          {
+            id: 'payments',
+            label: 'Payments',
+            icon: CreditCard,
+            badge: unseenPaymentItems.length,
+          },
+          { id: 'history', label: 'History', icon: History },
+          { id: 'account', label: 'Account', icon: User },
+        ]}
+      />
     </div>
   );
 };

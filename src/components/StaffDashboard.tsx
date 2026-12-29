@@ -73,6 +73,7 @@ import { AdminAccountsPanel } from './AdminAccountsPanel';
 import { AdminAuditLogPanel } from './AdminAuditLogPanel';
 import { AdminLockdownPanel } from './AdminLockdownPanel';
 import { AdminTrashPanel } from './AdminTrashPanel';
+import { LiquidThemeToggle } from './LiquidThemeToggle';
 import { StaffPaymentsPanel } from './StaffPaymentsPanel';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -119,9 +120,39 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const [tab, setTab] = useState<StaffTab>('schedule');
   const [toast, setToast] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
+  const [adminTheme, setAdminTheme] = useState<'dark' | 'light'>(() => {
+    if (!isSuperAdmin) return 'dark';
+    try {
+      return localStorage.getItem('mct_ad_theme_mode') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
   const [notifySetupDone, setNotifySetupDone] = useState<boolean>(() =>
     isNotificationsSetupDone()
   );
+
+  // Sync Liquid Theme Mode strictly on Super Admin (MCT AD) dashboard first
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (!isSuperAdmin) {
+      document.documentElement.dataset.theme = 'dark';
+      return;
+    }
+    document.documentElement.dataset.theme = adminTheme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', adminTheme === 'light' ? '#f4efe6' : '#78350f');
+    }
+    try {
+      localStorage.setItem('mct_ad_theme_mode', adminTheme);
+    } catch {
+      // Ignore storage quota errors
+    }
+    return () => {
+      document.documentElement.dataset.theme = 'dark';
+    };
+  }, [isSuperAdmin, adminTheme]);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(() => {
     return detectStandaloneMode() || isPortalMarkedInstalled(portal);
@@ -715,6 +746,14 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {isSuperAdmin && (
+              <LiquidThemeToggle
+                theme={adminTheme}
+                onToggle={setAdminTheme}
+                size="sm"
+              />
+            )}
+
             <button
               type="button"
               onClick={handleToggleSound}
