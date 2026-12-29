@@ -159,8 +159,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
     try {
       const fix = await capturePrecisionPosition({
-        maxWaitMs: 9500,
-        targetAccuracyM: 18,
+        maxWaitMs: 15000,
+        targetAccuracyM: 20,
         minSamples: 2,
         signal: ctrl.signal,
         onProgress: (best) => {
@@ -417,8 +417,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       const fix = canReuse
         ? liveGeoFix
         : await capturePrecisionPosition({
-            maxWaitMs: 9500,
-            targetAccuracyM: 18,
+            maxWaitMs: 15000,
+            targetAccuracyM: 20,
             minSamples: 2,
             onProgress: (best) => setLiveGeoFix(best),
           });
@@ -1313,7 +1313,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </div>
             )}
 
-            {checkInError && (
+            {checkInError && checkInError !== gpsRadarError && (
               <div className="p-3 rounded-xl mct-badge-danger text-xs flex items-start gap-2">
                 <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                 <span className="leading-relaxed">{checkInError}</span>

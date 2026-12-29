@@ -1,5 +1,5 @@
 /**
- * Precision Geofencing & Multi-Sample GPS Lock Engine
+ * Precision Geofencing & 3-Stage Smart GPS Lock Engine
  * for Mechatronics Engineering (MCT)
  */
 
@@ -45,7 +45,7 @@ export interface GeofenceEvaluation {
 }
 
 export interface PrecisionCaptureOptions {
-  /** Maximum total sampling window in ms (default 9500) */
+  /** Maximum total sampling window in ms (default 15000 for indoor Android cold-starts) */
   maxWaitMs?: number;
   /** Stop early once accuracy reaches this threshold (meters) */
   targetAccuracyM?: number;
@@ -109,7 +109,6 @@ export function parseCoordsInput(input: string): { lat: number; lng: number } | 
   const trimmed = input.trim();
   if (!trimmed) return null;
 
-  // Match Google Maps @lat,lng, ?q=lat,lng, ?ll=lat,lng, or raw "lat, lng"
   const patterns = [
     /@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,
     /[?&](?:q|ll|destination)=(-?\d{1,2}\.\d+)(?:%2C|,)\s*(-?\d{1,3}\.\d+)/i,
@@ -177,19 +176,13 @@ interface RawSample {
   timestamp: number;
 }
 
-/**
- * Inverse-variance weighted centroid over the sharpest GPS samples.
- * Cuts single-shot indoor jitter significantly while resisting coarse outliers.
- */
 function aggregateBestSamples(samples: RawSample[]): GeoFix {
   const sorted = [...samples].sort((a, b) => a.accuracy - b.accuracy);
   const sharpest = sorted[0];
 
-  // If we have a crisp fix, ignore wild cell-tower jumps that are far worse
   const accuracyCutoff = Math.max(sharpest.accuracy * 2.5, 45);
   const candidates = sorted.filter((s) => s.accuracy <= accuracyCutoff).slice(0, 4);
 
-  // Additional spatial outlier rejection relative to the sharpest sample
   const coherent = candidates.filter((s) => {
     if (s === sharpest) return true;
     const dist = calculateDistanceMeters(s.lat, s.lng, sharpest.lat, sharpest.lng);
@@ -210,7 +203,6 @@ function aggregateBestSamples(samples: RawSample[]): GeoFix {
 
   const lat = Number((sumLat / sumW).toFixed(6));
   const lng = Number((sumLng / sumW).toFixed(6));
-  // Combined accuracy estimate improves slightly with consistent samples
   const effectiveAcc =
     used.length >= 2
       ? Math.max(3, Math.round(sharpest.accuracy * 0.92))
@@ -228,30 +220,39 @@ function aggregateBestSamples(samples: RawSample[]): GeoFix {
   };
 }
 
-function mapGeoError(err: GeolocationPositionError): Error {
+function mapGeoError(err: GeolocationPositionError | null): Error {
+  if (!err) {
+    return new Error(
+      'Location signal timed out. Check that your phone Location toggle is ON, allow Location permission for this browser, and step near a window before retrying.'
+    );
+  }
   if (err.code === err.PERMISSION_DENIED) {
     return new Error(
-      'Location permission denied. Enable Location / GPS for this browser and try again.'
+      'Location permission denied. Open browser site settings → allow Location (Precise) and tap Retry GPS.'
     );
   }
   if (err.code === err.POSITION_UNAVAILABLE) {
     return new Error(
-      'GPS signal unavailable. Turn on device Location (High Accuracy) or step near a window/door.'
+      'Device Location is turned OFF or unavailable. Pull down quick settings → turn ON Location, then tap Retry GPS.'
     );
   }
-  return new Error('GPS lock timed out. Move near a window or open area and tap Retry GPS.');
+  return new Error(
+    'GPS signal took too long indoors. Make sure Location is ON, step near a window/door, and tap Retry GPS.'
+  );
 }
 
 /**
- * High-precision multi-sample GPS lock engine using watchPosition (maximumAge: 0).
- * Eliminates stale cached readings and averages the sharpest satellite samples.
+ * 3-Stage Smart GPS Lock Engine:
+ * 1) Streams high-accuracy satellite fixes via watchPosition (accepting warm fixes up to 20s old so Android/Samsung never hangs indoors).
+ * 2) If no high-accuracy fix arrives within 5s (or returns unavailable/timeout), automatically triggers a fused Wi-Fi/cell fallback (enableHighAccuracy: false) so users indoors get a real position instead of a dead error.
+ * 3) Keeps sampling up to maxWaitMs (default 15s) to upgrade to a sharper satellite lock automatically whenever possible.
  */
 export function capturePrecisionPosition(
   options: PrecisionCaptureOptions = {}
 ): Promise<GeoFix> {
   const {
-    maxWaitMs = 9500,
-    targetAccuracyM = 18,
+    maxWaitMs = 15000,
+    targetAccuracyM = 20,
     minSamples = 2,
     signal,
     onProgress,
@@ -266,7 +267,9 @@ export function capturePrecisionPosition(
     const startedAt = Date.now();
     const samples: RawSample[] = [];
     let watchId: number | null = null;
-    let timerId: number | null = null;
+    let fallbackTimerId: number | null = null;
+    let finishTimerId: number | null = null;
+    let fallbackFired = false;
     let settled = false;
     let lastError: GeolocationPositionError | null = null;
 
@@ -275,9 +278,13 @@ export function capturePrecisionPosition(
         navigator.geolocation.clearWatch(watchId);
         watchId = null;
       }
-      if (timerId !== null) {
-        window.clearTimeout(timerId);
-        timerId = null;
+      if (fallbackTimerId !== null) {
+        window.clearTimeout(fallbackTimerId);
+        fallbackTimerId = null;
+      }
+      if (finishTimerId !== null) {
+        window.clearTimeout(finishTimerId);
+        finishTimerId = null;
       }
       if (signal) {
         signal.removeEventListener('abort', onAbort);
@@ -289,14 +296,75 @@ export function capturePrecisionPosition(
       settled = true;
       cleanup();
       if (samples.length === 0) {
-        reject(
-          lastError
-            ? mapGeoError(lastError)
-            : new Error('Could not acquire a fresh GPS fix. Turn on High Accuracy Location and retry.')
-        );
+        reject(mapGeoError(lastError));
         return;
       }
       resolve(aggregateBestSamples(samples));
+    };
+
+    const pushPosition = (pos: GeolocationPosition) => {
+      if (settled) return;
+      const { latitude, longitude, accuracy } = pos.coords;
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        (latitude === 0 && longitude === 0)
+      ) {
+        return;
+      }
+
+      samples.push({
+        lat: latitude,
+        lng: longitude,
+        accuracy: Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 150,
+        timestamp: pos.timestamp || Date.now(),
+      });
+
+      const best = aggregateBestSamples(samples);
+      onProgress?.(best, Date.now() - startedAt);
+
+      // Early lock once we have solid satellite accuracy
+      if (samples.length >= minSamples && best.accuracy <= targetAccuracyM) {
+        finishWithBest();
+      } else if (samples.length >= 4 && best.accuracy <= 40) {
+        finishWithBest();
+      } else if (best.accuracy <= 12) {
+        finishWithBest();
+      }
+    };
+
+    const triggerFusedFallback = () => {
+      if (settled || fallbackFired || samples.length > 0) return;
+      fallbackFired = true;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          pushPosition(pos);
+          // Give satellite watch up to 2.5s more to refine if fallback was coarse
+          if (!settled && samples.length > 0) {
+            const best = aggregateBestSamples(samples);
+            if (best.accuracy <= 45) {
+              finishWithBest();
+            } else {
+              if (finishTimerId !== null) window.clearTimeout(finishTimerId);
+              finishTimerId = window.setTimeout(finishWithBest, 2500);
+            }
+          }
+        },
+        (err) => {
+          lastError = err;
+          if (err.code === err.PERMISSION_DENIED) {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            reject(mapGeoError(err));
+          }
+        },
+        {
+          enableHighAccuracy: false,
+          maximumAge: 180000,
+          timeout: 8000,
+        }
+      );
     };
 
     const onAbort = () => {
@@ -314,63 +382,39 @@ export function capturePrecisionPosition(
       signal.addEventListener('abort', onAbort, { once: true });
     }
 
-    timerId = window.setTimeout(finishWithBest, maxWaitMs);
+    // Overall deadline
+    finishTimerId = window.setTimeout(finishWithBest, maxWaitMs);
 
+    // Stage 2 safety net: after 4.5s with zero satellite samples (common on Samsung indoors),
+    // also ask Android Fused Location (Wi-Fi + Cell + warm GPS) while keeping satellite watch alive.
+    fallbackTimerId = window.setTimeout(triggerFusedFallback, 4500);
+
+    // Stage 1: Primary High-Accuracy Watch (accept warm fix up to 20s old so indoor cold-starts succeed)
     watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        if (settled) return;
-        const { latitude, longitude, accuracy } = pos.coords;
-        // Reject corrupt / null island fixes
-        if (
-          !Number.isFinite(latitude) ||
-          !Number.isFinite(longitude) ||
-          (latitude === 0 && longitude === 0)
-        ) {
-          return;
-        }
-        // Reject stale cached fixes older than 12 seconds before capture started
-        if (pos.timestamp && pos.timestamp < startedAt - 12000 && samples.length > 0) {
-          return;
-        }
-
-        samples.push({
-          lat: latitude,
-          lng: longitude,
-          accuracy: Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 150,
-          timestamp: pos.timestamp || Date.now(),
-        });
-
-        const best = aggregateBestSamples(samples);
-        onProgress?.(best, Date.now() - startedAt);
-
-        // Fast-lock once we have solid satellite readings
-        if (samples.length >= minSamples && best.accuracy <= targetAccuracyM) {
-          finishWithBest();
-        } else if (samples.length >= 5 && best.accuracy <= 35) {
-          finishWithBest();
-        }
-      },
+      pushPosition,
       (err) => {
         lastError = err;
-        // Permission denied cannot succeed by waiting longer
         if (err.code === err.PERMISSION_DENIED) {
           if (settled) return;
           settled = true;
           cleanup();
           reject(mapGeoError(err));
+          return;
         }
+        // Trigger fused Wi-Fi/cell fallback immediately on unavailable/timeout
+        triggerFusedFallback();
       },
       {
         enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: maxWaitMs,
+        maximumAge: 20000,
+        timeout: Math.max(8000, maxWaitMs - 1000),
       }
     );
   });
 }
 
 /** Backwards-compatible wrapper used across the app. */
-export function captureCurrentPosition(timeoutMs = 9500): Promise<GeoFix> {
+export function captureCurrentPosition(timeoutMs = 15000): Promise<GeoFix> {
   return capturePrecisionPosition({ maxWaitMs: timeoutMs });
 }
 
@@ -410,7 +454,7 @@ export function evaluateGeofence(
     } else {
       diagnostic = `Your phone GPS (±${safeAccuracy}m) is ${formatDistance(
         distanceM
-      )} from the saved lecture pin. If you are inside the hall, the pin may have been captured from a laptop/PC — ask your Course Rep to tap Edit → Lock Hall GPS on a phone.`;
+      )} from the saved lecture pin. If you are inside the hall, the pin may have been captured from a laptop/PC — ask your Course Rep to tap Edit → Lock My GPS on a phone.`;
     }
   } else if (safeAccuracy > 90 && distanceM <= effectiveRadiusM + safeAccuracy) {
     diagnostic = `Almost there! You are ${formatDistance(distanceM)} away, but indoor GPS accuracy is ±${safeAccuracy}m. Step closer to a door or window and tap Retry GPS.`;

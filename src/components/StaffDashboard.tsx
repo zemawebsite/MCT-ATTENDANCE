@@ -463,7 +463,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const handleUpdateLectureGps = async (lec: Lecture) => {
     try {
       notify(`Sampling high-accuracy GPS for ${lec.course_code}...`, 'notify');
-      const fix = await capturePrecisionPosition({ maxWaitMs: 9500, targetAccuracyM: 18 });
+      const fix = await capturePrecisionPosition({ maxWaitMs: 15000, targetAccuracyM: 20 });
       const isCoarse = fix.quality === 'coarse' || fix.accuracy > 150;
       await runAction(
         {

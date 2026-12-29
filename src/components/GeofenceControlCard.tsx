@@ -123,8 +123,8 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
 
     try {
       const fix = await capturePrecisionPosition({
-        maxWaitMs: 9500,
-        targetAccuracyM: 18,
+        maxWaitMs: 15000,
+        targetAccuracyM: 20,
         minSamples: 2,
         signal: ctrl.signal,
         onProgress: (best) => {
