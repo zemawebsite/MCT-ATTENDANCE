@@ -4,6 +4,7 @@ import {
   ClipboardList,
   Clock,
   CopyPlus,
+  Edit3,
   FileSpreadsheet,
   FileText,
   MapPin,
@@ -46,6 +47,7 @@ interface PastCoursesPanelProps {
   onDeleteLecture: (lectureId: string) => Promise<void>;
   onCloneLecture: (lec: Lecture) => void;
   onOpenInAttendance: (lectureId: string) => void;
+  onEditLecture?: (lec: Lecture) => void;
 }
 
 export const PastCoursesPanel: React.FC<PastCoursesPanelProps> = ({
@@ -61,6 +63,7 @@ export const PastCoursesPanel: React.FC<PastCoursesPanelProps> = ({
   onDeleteLecture,
   onCloneLecture,
   onOpenInAttendance,
+  onEditLecture,
 }) => {
   const [search, setSearch] = useState('');
   const [courseFilter, setCourseFilter] = useState<string>('ALL');
@@ -308,6 +311,18 @@ export const PastCoursesPanel: React.FC<PastCoursesPanelProps> = ({
             <ClipboardList className="w-3.5 h-3.5" />
             View List
           </button>
+
+          {onEditLecture && (
+            <button
+              type="button"
+              onClick={() => onEditLecture(lec)}
+              title="Edit lecture details, venue GPS, or radius"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl mct-btn-ghost text-[11px] font-semibold"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              Edit
+            </button>
+          )}
 
           <button
             type="button"

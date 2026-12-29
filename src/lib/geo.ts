@@ -1,19 +1,138 @@
 /**
- * Geofencing & GPS utilities for Mechatronics Engineering (MCT)
+ * Precision Geofencing & Multi-Sample GPS Lock Engine
+ * for Mechatronics Engineering (MCT)
  */
 
-export const ESUT_DEFAULT_COORDS = {
+export const MCT_DEFAULT_COORDS = {
   lat: 6.3106,
   lng: 7.5378,
   radius_m: 75,
   venue: 'MCT Lecture Hall',
 };
 
+// Kept as alias for any existing references
+export const ESUT_DEFAULT_COORDS = MCT_DEFAULT_COORDS;
+
+export const GEOFENCE_MIN_RADIUS_M = 15;
+export const GEOFENCE_MAX_RADIUS_M = 2000;
+export const GEOFENCE_PRESETS_M = [30, 50, 75, 100, 150, 250, 500] as const;
+export const MAX_INDOOR_GRACE_M = 40;
+export const INDOOR_GRACE_FACTOR = 0.65;
+
+export type GpsQuality = 'satellite' | 'good' | 'fair' | 'coarse';
+
 export interface GeoFix {
   lat: number;
   lng: number;
   accuracy: number;
   timestamp: number;
+  sampleCount: number;
+  quality: GpsQuality;
+  isLikelyDesktopIp: boolean;
+}
+
+export interface GeofenceEvaluation {
+  withinFence: boolean;
+  distanceM: number;
+  radiusM: number;
+  indoorGraceM: number;
+  effectiveRadiusM: number;
+  accuracyM: number;
+  quality: GpsQuality;
+  ratio: number; // 0 = dead center, 1 = right on edge, >1 = outside
+  diagnostic: string;
+}
+
+export interface PrecisionCaptureOptions {
+  /** Maximum total sampling window in ms (default 9500) */
+  maxWaitMs?: number;
+  /** Stop early once accuracy reaches this threshold (meters) */
+  targetAccuracyM?: number;
+  /** Minimum fresh samples to collect before early stop */
+  minSamples?: number;
+  /** AbortSignal to cancel watchPosition immediately when modal closes */
+  signal?: AbortSignal;
+  /** Live stream callback for radar / progress UI */
+  onProgress?: (bestSoFar: GeoFix, elapsedMs: number) => void;
+}
+
+export function classifyGpsQuality(accuracyM: number): GpsQuality {
+  if (!Number.isFinite(accuracyM) || accuracyM <= 0) return 'coarse';
+  if (accuracyM <= 18) return 'satellite';
+  if (accuracyM <= 45) return 'good';
+  if (accuracyM <= 110) return 'fair';
+  return 'coarse';
+}
+
+export function gpsQualityLabel(quality: GpsQuality): string {
+  switch (quality) {
+    case 'satellite':
+      return 'High-Precision Satellite';
+    case 'good':
+      return 'Good Mobile GPS';
+    case 'fair':
+      return 'Fair / Indoor Drift';
+    case 'coarse':
+      return 'Coarse Network / Desktop IP';
+  }
+}
+
+export function clampRadiusMeters(value: unknown, fallback = 75): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(GEOFENCE_MIN_RADIUS_M, Math.min(GEOFENCE_MAX_RADIUS_M, Math.round(num)));
+}
+
+export function computeIndoorGraceMeters(accuracyM: number): number {
+  if (!Number.isFinite(accuracyM) || accuracyM <= 0) return 0;
+  return Math.round(Math.min(accuracyM * INDOOR_GRACE_FACTOR, MAX_INDOOR_GRACE_M));
+}
+
+export function formatDistance(meters: number): string {
+  if (!Number.isFinite(meters)) return '—';
+  const rounded = Math.max(0, Math.round(meters));
+  if (rounded < 1000) return `${rounded}m`;
+  return `${(rounded / 1000).toFixed(rounded >= 10000 ? 1 : 2)}km`;
+}
+
+export function buildGoogleMapsUrl(lat: number, lng: number): string {
+  return `https://www.google.com/maps?q=${encodeURIComponent(`${lat},${lng}`)}`;
+}
+
+/**
+ * Parses either raw coordinates ("6.3106, 7.5378") or a Google Maps URL
+ * containing @lat,lng or q=lat,lng or ll=lat,lng.
+ */
+export function parseCoordsInput(input: string): { lat: number; lng: number } | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  // Match Google Maps @lat,lng, ?q=lat,lng, ?ll=lat,lng, or raw "lat, lng"
+  const patterns = [
+    /@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,
+    /[?&](?:q|ll|destination)=(-?\d{1,2}\.\d+)(?:%2C|,)\s*(-?\d{1,3}\.\d+)/i,
+    /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/,
+  ];
+
+  for (const re of patterns) {
+    const m = trimmed.match(re);
+    if (m) {
+      const lat = parseFloat(m[1]);
+      const lng = parseFloat(m[2]);
+      if (
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180 &&
+        !(lat === 0 && lng === 0)
+      ) {
+        return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+      }
+    }
+  }
+  return null;
 }
 
 /** Haversine distance in meters between two WGS84 coordinates */
@@ -23,7 +142,7 @@ export function calculateDistanceMeters(
   lat2: number,
   lng2: number
 ): number {
-  const R = 6371000; // Earth radius in meters
+  const R = 6371000;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
   const dLng = toRad(lng2 - lng1);
@@ -37,43 +156,225 @@ export function calculateDistanceMeters(
   return Math.round(R * c);
 }
 
-/** Capture current GPS position with high-accuracy request */
-export function captureCurrentPosition(timeoutMs = 12000): Promise<GeoFix> {
+/** Detects non-touch desktop/laptop devices that typically lack hardware GPS chips. */
+export function isLikelyDesktopDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  const hasCoarsePointer =
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(pointer: coarse)').matches;
+  return !isMobileUa && !hasCoarsePointer;
+}
+
+interface RawSample {
+  lat: number;
+  lng: number;
+  accuracy: number;
+  timestamp: number;
+}
+
+/**
+ * Inverse-variance weighted centroid over the sharpest GPS samples.
+ * Cuts single-shot indoor jitter significantly while resisting coarse outliers.
+ */
+function aggregateBestSamples(samples: RawSample[]): GeoFix {
+  const sorted = [...samples].sort((a, b) => a.accuracy - b.accuracy);
+  const sharpest = sorted[0];
+
+  // If we have a crisp fix, ignore wild cell-tower jumps that are far worse
+  const accuracyCutoff = Math.max(sharpest.accuracy * 2.5, 45);
+  const candidates = sorted.filter((s) => s.accuracy <= accuracyCutoff).slice(0, 4);
+
+  // Additional spatial outlier rejection relative to the sharpest sample
+  const coherent = candidates.filter((s) => {
+    if (s === sharpest) return true;
+    const dist = calculateDistanceMeters(s.lat, s.lng, sharpest.lat, sharpest.lng);
+    return dist <= Math.max(s.accuracy + sharpest.accuracy, 120);
+  });
+
+  const used = coherent.length > 0 ? coherent : [sharpest];
+  let sumW = 0;
+  let sumLat = 0;
+  let sumLng = 0;
+  for (const s of used) {
+    const safeAcc = Math.max(s.accuracy, 3);
+    const w = 1 / (safeAcc * safeAcc);
+    sumW += w;
+    sumLat += s.lat * w;
+    sumLng += s.lng * w;
+  }
+
+  const lat = Number((sumLat / sumW).toFixed(6));
+  const lng = Number((sumLng / sumW).toFixed(6));
+  // Combined accuracy estimate improves slightly with consistent samples
+  const effectiveAcc =
+    used.length >= 2
+      ? Math.max(3, Math.round(sharpest.accuracy * 0.92))
+      : Math.max(1, Math.round(sharpest.accuracy));
+  const quality = classifyGpsQuality(effectiveAcc);
+
+  return {
+    lat,
+    lng,
+    accuracy: effectiveAcc,
+    timestamp: sorted[0].timestamp,
+    sampleCount: samples.length,
+    quality,
+    isLikelyDesktopIp: isLikelyDesktopDevice() || effectiveAcc > 180,
+  };
+}
+
+function mapGeoError(err: GeolocationPositionError): Error {
+  if (err.code === err.PERMISSION_DENIED) {
+    return new Error(
+      'Location permission denied. Enable Location / GPS for this browser and try again.'
+    );
+  }
+  if (err.code === err.POSITION_UNAVAILABLE) {
+    return new Error(
+      'GPS signal unavailable. Turn on device Location (High Accuracy) or step near a window/door.'
+    );
+  }
+  return new Error('GPS lock timed out. Move near a window or open area and tap Retry GPS.');
+}
+
+/**
+ * High-precision multi-sample GPS lock engine using watchPosition (maximumAge: 0).
+ * Eliminates stale cached readings and averages the sharpest satellite samples.
+ */
+export function capturePrecisionPosition(
+  options: PrecisionCaptureOptions = {}
+): Promise<GeoFix> {
+  const {
+    maxWaitMs = 9500,
+    targetAccuracyM = 18,
+    minSamples = 2,
+    signal,
+    onProgress,
+  } = options;
+
   return new Promise((resolve, reject) => {
-    if (!('geolocation' in navigator)) {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       reject(new Error('GPS / Geolocation is not supported on this browser.'));
       return;
     }
-    navigator.geolocation.getCurrentPosition(
+
+    const startedAt = Date.now();
+    const samples: RawSample[] = [];
+    let watchId: number | null = null;
+    let timerId: number | null = null;
+    let settled = false;
+    let lastError: GeolocationPositionError | null = null;
+
+    const cleanup = () => {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+      if (signal) {
+        signal.removeEventListener('abort', onAbort);
+      }
+    };
+
+    const finishWithBest = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (samples.length === 0) {
+        reject(
+          lastError
+            ? mapGeoError(lastError)
+            : new Error('Could not acquire a fresh GPS fix. Turn on High Accuracy Location and retry.')
+        );
+        return;
+      }
+      resolve(aggregateBestSamples(samples));
+    };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new DOMException('GPS capture cancelled', 'AbortError'));
+    };
+
+    if (signal) {
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    timerId = window.setTimeout(finishWithBest, maxWaitMs);
+
+    watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        resolve({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          accuracy: Math.round(pos.coords.accuracy),
-          timestamp: pos.timestamp,
+        if (settled) return;
+        const { latitude, longitude, accuracy } = pos.coords;
+        // Reject corrupt / null island fixes
+        if (
+          !Number.isFinite(latitude) ||
+          !Number.isFinite(longitude) ||
+          (latitude === 0 && longitude === 0)
+        ) {
+          return;
+        }
+        // Reject stale cached fixes older than 12 seconds before capture started
+        if (pos.timestamp && pos.timestamp < startedAt - 12000 && samples.length > 0) {
+          return;
+        }
+
+        samples.push({
+          lat: latitude,
+          lng: longitude,
+          accuracy: Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 150,
+          timestamp: pos.timestamp || Date.now(),
         });
+
+        const best = aggregateBestSamples(samples);
+        onProgress?.(best, Date.now() - startedAt);
+
+        // Fast-lock once we have solid satellite readings
+        if (samples.length >= minSamples && best.accuracy <= targetAccuracyM) {
+          finishWithBest();
+        } else if (samples.length >= 5 && best.accuracy <= 35) {
+          finishWithBest();
+        }
       },
       (err) => {
+        lastError = err;
+        // Permission denied cannot succeed by waiting longer
         if (err.code === err.PERMISSION_DENIED) {
-          reject(new Error('Location permission denied. Enable GPS to mark attendance.'));
-        } else if (err.code === err.POSITION_UNAVAILABLE) {
-          reject(new Error('GPS signal unavailable. Move near a window or turn on High Accuracy.'));
-        } else {
-          reject(new Error('GPS timed out. Please retry in a few seconds.'));
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(mapGeoError(err));
         }
       },
       {
         enableHighAccuracy: true,
-        timeout: timeoutMs,
-        maximumAge: 15000,
+        maximumAge: 0,
+        timeout: maxWaitMs,
       }
     );
   });
 }
 
+/** Backwards-compatible wrapper used across the app. */
+export function captureCurrentPosition(timeoutMs = 9500): Promise<GeoFix> {
+  return capturePrecisionPosition({ maxWaitMs: timeoutMs });
+}
+
 /**
  * Evaluates whether a student's GPS fix is within the lecture geofence,
- * accounting for indoor concrete drift (allows up to +25m grace when accuracy is poor).
+ * using true set radius plus calibrated indoor concrete drift allowance.
  */
 export function evaluateGeofence(
   studentLat: number,
@@ -82,13 +383,50 @@ export function evaluateGeofence(
   targetLat: number,
   targetLng: number,
   radiusM: number
-): { withinFence: boolean; distanceM: number; effectiveRadiusM: number } {
+): GeofenceEvaluation {
+  const safeRadius = clampRadiusMeters(radiusM, 75);
+  const safeAccuracy = Number.isFinite(accuracyM) && accuracyM > 0 ? Math.round(accuracyM) : 0;
   const distanceM = calculateDistanceMeters(studentLat, studentLng, targetLat, targetLng);
-  const indoorGrace = Math.min(Math.max(accuracyM * 0.35, 0), 30);
-  const effectiveRadiusM = Math.round(radiusM + indoorGrace);
+  const indoorGraceM = computeIndoorGraceMeters(safeAccuracy);
+  const effectiveRadiusM = safeRadius + indoorGraceM;
+  const withinFence = distanceM <= effectiveRadiusM;
+  const quality = classifyGpsQuality(safeAccuracy);
+  const ratio = effectiveRadiusM > 0 ? distanceM / effectiveRadiusM : 99;
+
+  let diagnostic = '';
+  if (withinFence) {
+    diagnostic = `Inside venue range (${formatDistance(distanceM)} from pin • ${formatDistance(
+      effectiveRadiusM
+    )} allowed).`;
+  } else if (distanceM >= 1500) {
+    if (safeAccuracy > 180) {
+      diagnostic = `Your device returned a coarse network location (±${formatDistance(
+        safeAccuracy
+      )}), placing you ${formatDistance(
+        distanceM
+      )} away. Turn on phone High-Accuracy GPS or step near a window and tap Retry GPS.`;
+    } else {
+      diagnostic = `Your phone GPS (±${safeAccuracy}m) is ${formatDistance(
+        distanceM
+      )} from the saved lecture pin. If you are inside the hall, the pin may have been captured from a laptop/PC — ask your Course Rep to tap Edit → Lock Hall GPS on a phone.`;
+    }
+  } else if (safeAccuracy > 90 && distanceM <= effectiveRadiusM + safeAccuracy) {
+    diagnostic = `Almost there! You are ${formatDistance(distanceM)} away, but indoor GPS accuracy is ±${safeAccuracy}m. Step closer to a door or window and tap Retry GPS.`;
+  } else {
+    diagnostic = `You are ${formatDistance(distanceM)} away (allowed: ${formatDistance(
+      effectiveRadiusM
+    )} including +${indoorGraceM}m indoor drift). Move closer to the lecture hall or ask your Course Rep to adjust the radius.`;
+  }
+
   return {
-    withinFence: distanceM <= effectiveRadiusM,
+    withinFence,
     distanceM,
+    radiusM: safeRadius,
+    indoorGraceM,
     effectiveRadiusM,
+    accuracyM: safeAccuracy,
+    quality,
+    ratio,
+    diagnostic,
   };
 }

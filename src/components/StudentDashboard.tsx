@@ -14,6 +14,7 @@ import {
   Lock,
   LogOut,
   MapPin,
+  Radio,
   RefreshCw,
   Send,
   ShieldAlert,
@@ -24,7 +25,13 @@ import {
   X,
 } from 'lucide-react';
 import { getDeviceFingerprint } from '../lib/fingerprint';
-import { captureCurrentPosition, evaluateGeofence } from '../lib/geo';
+import {
+  capturePrecisionPosition,
+  evaluateGeofence,
+  formatDistance,
+  gpsQualityLabel,
+  type GeoFix,
+} from '../lib/geo';
 import { exportStudentAttendanceTranscriptPdf } from '../lib/pdf';
 import { formatNaira } from '../lib/receipt';
 import {
@@ -125,12 +132,79 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     };
   }, []);
 
-  // Check-in modal state
+  // Check-in modal state + live pre-warmed GPS radar
   const [selectedLecture, setSelectedLecture] = useState<Lecture | null>(null);
   const [pinInput, setPinInput] = useState('');
   const [checkInBusy, setCheckInBusy] = useState(false);
   const [checkInError, setCheckInError] = useState<string | null>(null);
   const [checkInSuccess, setCheckInSuccess] = useState<string | null>(null);
+  const [gpsSampling, setGpsSampling] = useState(false);
+  const [liveGeoFix, setLiveGeoFix] = useState<GeoFix | null>(null);
+  const [gpsRadarError, setGpsRadarError] = useState<string | null>(null);
+  const gpsAbortRef = useRef<AbortController | null>(null);
+
+  // Always reflect live edits to lecture GPS/radius while the student check-in modal is open
+  const activeModalLecture = useMemo(() => {
+    if (!selectedLecture) return null;
+    return state.lectures.find((l) => l.id === selectedLecture.id) || selectedLecture;
+  }, [selectedLecture, state.lectures]);
+
+  const startLiveGpsLock = useCallback(async (forceFresh = false) => {
+    gpsAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    gpsAbortRef.current = ctrl;
+    setGpsSampling(true);
+    setGpsRadarError(null);
+    if (forceFresh) setLiveGeoFix(null);
+
+    try {
+      const fix = await capturePrecisionPosition({
+        maxWaitMs: 9500,
+        targetAccuracyM: 18,
+        minSamples: 2,
+        signal: ctrl.signal,
+        onProgress: (best) => {
+          setLiveGeoFix(best);
+        },
+      });
+      setLiveGeoFix(fix);
+      return fix;
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return null;
+      const msg = err instanceof Error ? err.message : 'Unable to lock GPS signal.';
+      setGpsRadarError(msg);
+      return null;
+    } finally {
+      if (gpsAbortRef.current === ctrl) {
+        setGpsSampling(false);
+      }
+    }
+  }, []);
+
+  // Pre-warm precision GPS as soon as the check-in modal opens (while student enters PIN)
+  useEffect(() => {
+    if (!selectedLecture || checkInSuccess) {
+      gpsAbortRef.current?.abort();
+      setGpsSampling(false);
+      return;
+    }
+    void startLiveGpsLock(true);
+    return () => {
+      gpsAbortRef.current?.abort();
+    };
+  }, [selectedLecture?.id, checkInSuccess, startLiveGpsLock]);
+
+  const liveGeofenceEval = useMemo(() => {
+    if (!activeModalLecture || !liveGeoFix) return null;
+    return evaluateGeofence(
+      liveGeoFix.lat,
+      liveGeoFix.lng,
+      liveGeoFix.accuracy,
+      activeModalLecture.gps_lat,
+      activeModalLecture.gps_lng,
+      activeModalLecture.geofence_radius_m
+    );
+  }, [activeModalLecture, liveGeoFix]);
 
   // Account change request state
   const [reqType, setReqType] = useState<ChangeRequestType>('email_change');
@@ -303,16 +377,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   const handleCheckIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedLecture) return;
+    const targetLecture = activeModalLecture;
+    if (!targetLecture) return;
     setCheckInError(null);
     setCheckInSuccess(null);
 
-    if (!selectedLecture.is_active || !selectedLecture.session_token) {
+    if (!targetLecture.is_active || !targetLecture.session_token) {
       setCheckInError('Attendance window is currently CLOSED for this lecture.');
       return;
     }
 
-    if (selectedLecture.session_pin && pinInput.trim() !== selectedLecture.session_pin) {
+    if (targetLecture.session_pin && pinInput.trim() !== targetLecture.session_pin) {
       setCheckInError('Incorrect 6-digit Class PIN. Check the PIN announced by your Course Rep.');
       return;
     }
@@ -325,7 +400,30 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         return;
       }
 
-      const fix = await captureCurrentPosition();
+      // Reuse already-locked fresh GPS fix if it is sharp (<45s old & inside zone), else capture fresh
+      const cachedAgeMs = liveGeoFix ? Date.now() - liveGeoFix.timestamp : Infinity;
+      const canReuse =
+        liveGeoFix &&
+        cachedAgeMs < 45000 &&
+        evaluateGeofence(
+          liveGeoFix.lat,
+          liveGeoFix.lng,
+          liveGeoFix.accuracy,
+          targetLecture.gps_lat,
+          targetLecture.gps_lng,
+          targetLecture.geofence_radius_m
+        ).withinFence;
+
+      const fix = canReuse
+        ? liveGeoFix
+        : await capturePrecisionPosition({
+            maxWaitMs: 9500,
+            targetAccuracyM: 18,
+            minSamples: 2,
+            onProgress: (best) => setLiveGeoFix(best),
+          });
+      setLiveGeoFix(fix);
+
       const lat = fix.lat;
       const lng = fix.lng;
       const accuracy = fix.accuracy;
@@ -333,15 +431,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         fix.lat,
         fix.lng,
         fix.accuracy,
-        selectedLecture.gps_lat,
-        selectedLecture.gps_lng,
-        selectedLecture.geofence_radius_m
+        targetLecture.gps_lat,
+        targetLecture.gps_lng,
+        targetLecture.geofence_radius_m
       );
       const distanceM = geo.distanceM;
       if (!geo.withinFence) {
-        setCheckInError(
-          `You are ${geo.distanceM}m away from ${selectedLecture.venue_name} (allowed radius: ${geo.effectiveRadiusM}m including GPS drift). Move inside the lecture hall and retry.`
-        );
+        setCheckInError(geo.diagnostic);
         return;
       }
 
@@ -349,13 +445,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       if (!isOnline) {
         const queued: OfflinePendingCheckIn = {
           id: `off-${Date.now()}`,
-          lecture_id: selectedLecture.id,
-          course_code: selectedLecture.course_code,
-          course_title: selectedLecture.course_title,
+          lecture_id: targetLecture.id,
+          course_code: targetLecture.course_code,
+          course_title: targetLecture.course_title,
           student_id: user.id,
           reg_no: user.reg_no || 'N/A',
           full_name: user.full_name,
-          session_token_used: selectedLecture.session_token,
+          session_token_used: targetLecture.session_token,
           session_pin_used: pinInput.trim(),
           device_fingerprint: fp.hash,
           gps_lat: lat,
@@ -373,9 +469,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       }
 
       const res = await submitAttendanceCheckIn({
-        lecture_id: selectedLecture.id,
+        lecture_id: targetLecture.id,
         pin: pinInput.trim(),
-        session_token_used: selectedLecture.session_token,
+        session_token_used: targetLecture.session_token,
         device_fingerprint: fp.hash,
         gps_lat: lat,
         gps_lng: lng,
@@ -389,7 +485,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         return;
       }
       await onRefresh();
-      setCheckInSuccess(`Attendance confirmed for ${selectedLecture.course_code}!`);
+      setCheckInSuccess(`Attendance confirmed for ${targetLecture.course_code}!`);
       setPinInput('');
     } catch (err) {
       setCheckInError(err instanceof Error ? err.message : 'Check-in failed.');
@@ -1078,30 +1174,149 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         )}
       </main>
 
-      {/* Check-In Modal */}
-      {selectedLecture && (
+      {/* Check-In Modal with Live Precision GPS Radar */}
+      {activeModalLecture && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-4">
           <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl mct-surface p-4 sm:p-5 pb-6 sm:pb-5 space-y-4">
             <div className="flex items-start justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <span className="font-mono text-xs mct-text-primary font-bold">
-                  {selectedLecture.course_code}
+                  {activeModalLecture.course_code}
                 </span>
-                <h3 className="text-base font-bold text-white">{selectedLecture.course_title}</h3>
-                <p className="text-xs text-slate-400">{selectedLecture.venue_name}</p>
+                <h3 className="text-base font-bold text-white break-words">
+                  {activeModalLecture.course_title}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {activeModalLecture.venue_name} • {activeModalLecture.geofence_radius_m}m zone
+                </p>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedLecture(null)}
-                className="text-xs text-slate-400 hover:text-white px-2 py-1"
+                className="text-xs text-slate-400 hover:text-white px-2 py-1 shrink-0 cursor-pointer"
               >
                 Close
               </button>
             </div>
 
+            {/* Live GPS Radar Status Card */}
+            {!checkInSuccess && (
+              <div
+                className={`rounded-2xl p-3 border text-xs space-y-2 ${
+                  liveGeofenceEval && !liveGeofenceEval.withinFence && !gpsSampling
+                    ? 'bg-rose-950/25 border-rose-500/35'
+                    : liveGeofenceEval?.withinFence
+                    ? 'mct-bg-primary-soft mct-border-primary'
+                    : 'mct-inset'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  {/* Mini Radar Ring SVG */}
+                  <svg viewBox="0 0 64 64" className="w-12 h-12 shrink-0" aria-hidden="true">
+                    <circle
+                      cx="32"
+                      cy="32"
+                      r="26"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeOpacity="0.18"
+                      strokeWidth="1.5"
+                    />
+                    <circle
+                      cx="32"
+                      cy="32"
+                      r="17"
+                      fill="var(--mct-primary-soft)"
+                      stroke="var(--mct-primary)"
+                      strokeWidth="1.5"
+                    />
+                    <circle cx="32" cy="32" r="2.8" fill="var(--mct-primary)" />
+                    {liveGeofenceEval && (
+                      <circle
+                        cx={
+                          32 +
+                          Math.min(24, Math.round(liveGeofenceEval.ratio * 17))
+                        }
+                        cy="32"
+                        r="4"
+                        fill={
+                          liveGeofenceEval.withinFence
+                            ? 'var(--mct-primary-text)'
+                            : '#f43f5e'
+                        }
+                      />
+                    )}
+                  </svg>
+
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`font-bold flex items-center gap-1.5 ${
+                          liveGeofenceEval && !liveGeofenceEval.withinFence && !gpsSampling
+                            ? 'text-rose-400'
+                            : 'text-white'
+                        }`}
+                      >
+                        {gpsSampling ? (
+                          <Radio className="w-3.5 h-3.5 mct-text-primary animate-pulse shrink-0" />
+                        ) : liveGeofenceEval?.withinFence ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 mct-text-primary shrink-0" />
+                        ) : (
+                          <ShieldAlert className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                        )}
+                        {gpsSampling
+                          ? 'Locking GPS...'
+                          : liveGeofenceEval?.withinFence
+                          ? 'Inside Venue Zone'
+                          : liveGeofenceEval
+                          ? 'Outside Venue Zone'
+                          : gpsRadarError
+                          ? 'GPS Error'
+                          : 'Waiting for GPS'}
+                      </span>
+
+                      <button
+                        type="button"
+                        disabled={gpsSampling}
+                        onClick={() => void startLiveGpsLock(true)}
+                        className="inline-flex items-center gap-1 text-[10.5px] font-semibold mct-text-primary hover:underline shrink-0 cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${gpsSampling ? 'animate-spin' : ''}`} />
+                        Retry GPS
+                      </button>
+                    </div>
+
+                    {liveGeofenceEval ? (
+                      <div className="text-[11px] text-slate-300 leading-snug">
+                        Distance: <strong>{formatDistance(liveGeofenceEval.distanceM)}</strong> •
+                        Allowed: <strong>{formatDistance(liveGeofenceEval.effectiveRadiusM)}</strong>{' '}
+                        <span className="text-slate-400">
+                          ({liveGeofenceEval.radiusM}m + {liveGeofenceEval.indoorGraceM}m drift)
+                        </span>
+                      </div>
+                    ) : gpsRadarError ? (
+                      <div className="text-[11px] text-rose-400 leading-snug">{gpsRadarError}</div>
+                    ) : (
+                      <div className="text-[11px] text-slate-400">
+                        Enter your PIN while your phone locks onto satellites.
+                      </div>
+                    )}
+
+                    {liveGeoFix && (
+                      <div className="text-[10px] text-slate-400">
+                        {gpsQualityLabel(liveGeoFix.quality)} (±{formatDistance(liveGeoFix.accuracy)}) •{' '}
+                        {liveGeoFix.sampleCount} {liveGeoFix.sampleCount === 1 ? 'sample' : 'samples'}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {checkInError && (
               <div className="p-3 rounded-xl mct-badge-danger text-xs flex items-start gap-2">
                 <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                <span>{checkInError}</span>
+                <span className="leading-relaxed">{checkInError}</span>
               </div>
             )}
 
