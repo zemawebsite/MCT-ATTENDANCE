@@ -443,21 +443,26 @@ export const StaffPaymentsPanel: React.FC<StaffPaymentsPanelProps> = ({
                           PDF
                         </button>
 
-                        {isSuperAdmin && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void runAction(
-                                { action: 'delete_payment_item', item_id: item.id },
-                                `Deleted "${item.title}".`,
-                                'alert'
-                              )
-                            }
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg mct-btn-danger text-[11px] ml-auto"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const warn =
+                              itemSubs.length > 0
+                                ? `Delete "${item.title}" and all ${itemSubs.length} uploaded student receipt(s)? This cannot be undone.`
+                                : `Delete "${item.title}"? This cannot be undone.`;
+                            if (!window.confirm(warn)) return;
+                            void runAction(
+                              { action: 'delete_payment_item', item_id: item.id },
+                              `Deleted "${item.title}".`,
+                              'alert'
+                            );
+                          }}
+                          title={`Delete "${item.title}"`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg mct-btn-danger text-[11px] font-semibold ml-auto"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Delete
+                        </button>
                       </div>
                     </div>
                   );

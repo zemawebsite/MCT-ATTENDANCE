@@ -1,5 +1,6 @@
 import { jsPDF, GState } from 'jspdf';
 import autoTable, { type RowInput } from 'jspdf-autotable';
+import { CR_SIGNATURE_ASPECT, CR_SIGNATURE_DATA_URL } from './crSignature';
 import type {
   AttendanceRecord,
   Lecture,
@@ -378,25 +379,51 @@ function buildAndSaveMctPdf(cfg: MctPdfReportConfig): void {
   // ==================== OPTIONAL VERIFICATION SIGNATURE BLOCK ON FINAL PAGE ====================
   if (cfg.includeSignatureBlock) {
     const finalY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || tableStartY + 20;
-    let sigY = finalY + 12;
+    let sigY = finalY + 10;
     // Never let the signature block get cut off at the bottom! Add a fresh page if < 34mm left
-    if (sigY + 22 > pageH - 18) {
+    if (sigY + 28 > pageH - 18) {
       doc.addPage();
-      sigY = 30;
+      sigY = 26;
     }
+    const lineY = sigY + 15.5;
+    const sigW = Math.min(72, usableW * 0.38);
+
+    // Transparent Course Representative ink signature resting neatly above the signature line
+    const sigImgH = 14.2;
+    const sigImgW = Math.min(sigW - 18, sigImgH * CR_SIGNATURE_ASPECT);
+    try {
+      doc.addImage(
+        CR_SIGNATURE_DATA_URL,
+        'PNG',
+        marginX + 1,
+        lineY - sigImgH + 2.0,
+        sigImgW,
+        sigImgH,
+        'mct_cr_sig',
+        'FAST'
+      );
+    } catch {
+      // Fallback gracefully if image stamping fails
+    }
+
+    // Export date tucked neatly on the right side of the CR signature line
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(ts.shortDate, marginX + sigW, lineY - 1.5, { align: 'right' });
+
     doc.setDrawColor(148, 163, 184);
     doc.setLineWidth(0.35);
-    const sigW = Math.min(68, usableW * 0.36);
 
-    doc.line(marginX, sigY + 10, marginX + sigW, sigY + 10);
+    doc.line(marginX, lineY, marginX + sigW, lineY);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.8);
     doc.setTextColor(51, 65, 85);
-    doc.text('Course Representative Signature & Date', marginX, sigY + 14.5);
+    doc.text('Course Representative Signature & Date', marginX, lineY + 4.5);
 
     const rightSigX = pageW - marginX - sigW;
-    doc.line(rightSigX, sigY + 10, pageW - marginX, sigY + 10);
-    doc.text('Course Lecturer / Departmental Verification', rightSigX, sigY + 14.5);
+    doc.line(rightSigX, lineY, pageW - marginX, lineY);
+    doc.text('Course Lecturer / Departmental Verification', rightSigX, lineY + 4.5);
   }
 
   // ==================== RUNNING HEADERS, FOOTERS & VERTICALLY-BENT WATERMARK ON EVERY PAGE ====================
@@ -793,7 +820,7 @@ export function exportWhitelistRosterPdf(
     reportSubtitle: `Filter: ${filterLabel}  •  Department of Mechatronics Engineering (MCT)`,
     watermarkText: 'MCT MASTER ROSTER',
     exportedBy,
-    includeSignatureBlock: false,
+    includeSignatureBlock: true,
     metrics: [
       { label: 'Total Listed', value: `${sorted.length} Students` },
       { label: 'Portal Registered', value: `${claimedCount} Activated` },
@@ -846,6 +873,7 @@ export function exportStudentAttendanceTranscriptPdf(
     reportSubtitle: `${user.full_name}  •  Reg No: ${user.reg_no || 'N/A'}`,
     watermarkText: 'MCT STUDENT RECORD',
     exportedBy: `${user.full_name} (${user.reg_no || 'Student'})`,
+    includeSignatureBlock: true,
     metrics: [
       { label: 'Student Name', value: user.full_name },
       { label: 'Reg Number', value: user.reg_no || 'N/A' },
@@ -907,6 +935,7 @@ export function exportStudentPaymentsClearancePdf(
     reportSubtitle: `${user.full_name}  •  Reg No: ${user.reg_no || 'N/A'}`,
     watermarkText: 'MCT PAYMENT SUMMARY',
     exportedBy: `${user.full_name} (${user.reg_no || 'Student'})`,
+    includeSignatureBlock: true,
     metrics: [
       { label: 'Student Name', value: user.full_name },
       { label: 'Reg Number', value: user.reg_no || 'N/A' },

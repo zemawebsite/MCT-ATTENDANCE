@@ -286,6 +286,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const [exportDate, setExportDate] = useState(todayIso());
   const [manualSearch, setManualSearch] = useState('');
   const [manualNote, setManualNote] = useState('Forgot phone / No device');
+  const [overrideScope, setOverrideScope] = useState<'single' | 'multi'>('single');
+  const [multiSessionIds, setMultiSessionIds] = useState<string[]>([]);
+  const [batchStudentIds, setBatchStudentIds] = useState<string[]>([]);
+  const [overrideBusy, setOverrideBusy] = useState(false);
 
   // --- Whitelist Tab State ---
   const [wlSearch, setWlSearch] = useState('');
@@ -401,26 +405,63 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     );
   };
 
-  const handleManualOverride = async (student: WhitelistStudent) => {
-    if (!selectedLectureId) return;
-    await runAction(
-      {
+  const handleManualOverride = async (studentsToMark: WhitelistStudent[]) => {
+    const targetIds =
+      overrideScope === 'multi'
+        ? multiSessionIds
+        : selectedLectureId
+        ? [selectedLectureId]
+        : [];
+    if (targetIds.length === 0) {
+      notify('Select at least one course lecture session to override.', 'alert');
+      return;
+    }
+    if (studentsToMark.length === 0) return;
+
+    setOverrideBusy(true);
+    try {
+      const courseLabel = selectedLecture?.course_code || 'selected course';
+      const res = await staffActionRequest(portal, {
         action: 'manual_attendance',
-        lecture_id: selectedLectureId,
-        student_id: student.id,
-        reg_no: student.reg_no,
-        full_name: student.full_name,
-        notes: manualNote.trim() || 'Manual override by CR/Admin',
-      },
-      `Manually marked ${student.full_name} present.`
-    );
+        lecture_ids: targetIds,
+        students: studentsToMark.map((s) => ({
+          student_id: s.id,
+          reg_no: s.reg_no,
+          full_name: s.full_name,
+        })),
+        notes: manualNote.trim() || 'Forgot phone / No device',
+      });
+      if (!res.ok) {
+        notify(res.error || 'Override failed.', 'alert');
+        return;
+      }
+      await onRefresh();
+      const added = Number((res as Record<string, unknown>).added ?? studentsToMark.length);
+      const skipped = Number((res as Record<string, unknown>).skipped ?? 0);
+      if (added === 0 && skipped > 0) {
+        notify(`Already marked present in ${courseLabel} (${skipped} skipped).`, 'notify');
+      } else {
+        const msg =
+          studentsToMark.length === 1 && targetIds.length === 1
+            ? `Marked ${studentsToMark[0].full_name} present for ${courseLabel}.`
+            : `Override saved for ${courseLabel}: ${added} marked present${
+                skipped > 0 ? `, ${skipped} already present` : ''
+              }.`;
+        notify(msg, 'success');
+      }
+      setBatchStudentIds((prev) =>
+        prev.filter((id) => !studentsToMark.some((s) => s.id === id))
+      );
+    } finally {
+      setOverrideBusy(false);
+    }
   };
 
-  const handleDeleteAttendance = async (recordId: string) => {
-    if (!isSuperAdmin) return;
+  const handleDeleteAttendance = async (recordId: string, isOverrideRecord = false) => {
+    if (!isSuperAdmin && !isOverrideRecord) return;
     await runAction(
       { action: 'delete_attendance', record_id: recordId },
-      'Attendance record deleted.',
+      isOverrideRecord ? 'Manual override undone.' : 'Attendance record deleted.',
       'alert'
     );
   };
@@ -508,10 +549,67 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   };
 
   // --- Computed ---
-  const selectedLecture = state.lectures.find((l) => l.id === selectedLectureId) || null;
+  const selectedLecture =
+    state.lectures.find((l) => l.id === selectedLectureId) || state.lectures[0] || null;
+  const effectiveLectureId = selectedLecture?.id || '';
+  const selectedCourseCode = selectedLecture?.course_code.toUpperCase() || '';
+
+  const selectedCourseLectures = useMemo(
+    () =>
+      state.lectures.filter((l) => l.course_code.toUpperCase() === selectedCourseCode),
+    [state.lectures, selectedCourseCode]
+  );
+
+  // Keep selectedLectureId & multiSessionIds valid whenever lectures or course changes
+  useEffect(() => {
+    if (!selectedLectureId && state.lectures[0]?.id) {
+      setSelectedLectureId(state.lectures[0].id);
+    }
+  }, [selectedLectureId, state.lectures]);
+
+  useEffect(() => {
+    if (selectedCourseLectures.length > 0) {
+      setMultiSessionIds(selectedCourseLectures.map((l) => l.id));
+    } else {
+      setMultiSessionIds([]);
+    }
+  }, [selectedCourseCode, selectedCourseLectures.length]);
+
   const selectedLectureRecords = useMemo(
-    () => state.attendance.filter((a) => a.lecture_id === selectedLectureId),
-    [state.attendance, selectedLectureId]
+    () => state.attendance.filter((a) => a.lecture_id === effectiveLectureId),
+    [state.attendance, effectiveLectureId]
+  );
+
+  // Per-course attendance lookup: reg_no (upper) -> Set of lecture_ids attended in selectedCourseCode
+  const courseAttendanceByReg = useMemo(() => {
+    const courseLecIds = new Set(selectedCourseLectures.map((l) => l.id));
+    const map = new Map<string, Map<string, string>>();
+    for (const rec of state.attendance) {
+      if (!courseLecIds.has(rec.lecture_id)) continue;
+      const key = rec.reg_no.toUpperCase();
+      let lecMap = map.get(key);
+      if (!lecMap) {
+        lecMap = new Map<string, string>();
+        map.set(key, lecMap);
+      }
+      lecMap.set(rec.lecture_id, rec.mode);
+    }
+    return map;
+  }, [state.attendance, selectedCourseLectures]);
+
+  const targetOverrideLectureIds = useMemo(
+    () =>
+      overrideScope === 'multi'
+        ? multiSessionIds
+        : effectiveLectureId
+        ? [effectiveLectureId]
+        : [],
+    [overrideScope, multiSessionIds, effectiveLectureId]
+  );
+
+  const selectedLectureOverrides = useMemo(
+    () => selectedLectureRecords.filter((r) => r.mode === 'manual_override'),
+    [selectedLectureRecords]
   );
 
   // Per-course dedicated attendance storage summary
@@ -561,9 +659,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     return state.whitelist
       .filter(
         (w) =>
-          w.full_name.toLowerCase().includes(q) || w.reg_no.toLowerCase().includes(q)
+          w.full_name.toLowerCase().includes(q) ||
+          w.reg_no.toLowerCase().includes(q) ||
+          String(w.sn) === q
       )
-      .slice(0, 6);
+      .slice(0, 12);
   }, [state.whitelist, manualSearch]);
 
   const pendingReqCount = state.changeRequests.filter((r) => r.status === 'pending').length;
@@ -1147,57 +1247,383 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               </div>
             </div>
 
-            {/* Manual Override Box */}
-            <div className="rounded-2xl mct-surface p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <UserCheck className="w-4 h-4 mct-text-primary" />
-                  Manual Attendance Override (Student Without Phone)
-                </h3>
-                <input
-                  value={manualNote}
-                  onChange={(e) => setManualNote(e.target.value)}
-                  placeholder="Reason note"
-                  className="px-3 py-1.5 rounded-lg mct-input text-xs"
-                />
-              </div>
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  value={manualSearch}
-                  onChange={(e) => setManualSearch(e.target.value)}
-                  placeholder="Search MCT students by name or Reg No to mark present..."
-                  className="w-full pl-10 pr-3 py-2.5 rounded-xl mct-input text-xs"
-                />
-              </div>
-              {manualCandidates.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {manualCandidates.map((s) => (
-                    <div
-                      key={s.id}
-                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl mct-inset text-xs"
-                    >
-                      <div>
-                        <div className="font-medium text-white">{s.full_name}</div>
-                        <div className="font-mono text-[11px] text-slate-400">{s.reg_no}</div>
-                      </div>
-                      <button
-                        onClick={() => handleManualOverride(s)}
-                        className="px-3 py-1.5 rounded-lg mct-btn-primary font-semibold shrink-0"
-                      >
-                        Mark Present
-                      </button>
-                    </div>
-                  ))}
+            {/* Enhanced Course-Aware Manual Attendance Override Console */}
+            <div className="rounded-2xl mct-surface p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <UserCheck className="w-4 h-4 mct-text-primary" />
+                    Course Attendance Override (Student Without Phone / Device)
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Pick the exact course and lecture session(s), then mark one or multiple students
+                    present. Saved directly into that course&apos;s attendance storage &amp; PDF exports.
+                  </p>
                 </div>
+
+                {/* Single Session vs Multi-Session Course Override Toggle */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setOverrideScope('single')}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold ${
+                      overrideScope === 'single' ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
+                    }`}
+                  >
+                    Single Session
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOverrideScope('multi')}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold ${
+                      overrideScope === 'multi' ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-400'
+                    }`}
+                  >
+                    Multi-Session Course
+                  </button>
+                </div>
+              </div>
+
+              {state.lectures.length === 0 ? (
+                <div className="rounded-xl mct-inset p-4 text-xs text-slate-400 text-center">
+                  Schedule a lecture in the <strong>Schedule &amp; Live ON/OFF</strong> tab first to
+                  record course attendance overrides.
+                </div>
+              ) : (
+                <>
+                  {/* Step 1: Course Selector Pills */}
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      1. Target Course ({courseBuckets.length})
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {courseBuckets.map((c) => {
+                        const isSelectedCourse = c.course_code === selectedCourseCode;
+                        return (
+                          <button
+                            key={c.course_code}
+                            type="button"
+                            onClick={() => {
+                              setSelectedLectureId(c.latestLectureId);
+                              setBatchStudentIds([]);
+                            }}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-mono font-semibold flex items-center gap-1.5 ${
+                              isSelectedCourse
+                                ? 'mct-btn-primary'
+                                : 'mct-btn-ghost text-slate-300'
+                            }`}
+                          >
+                            <span>{c.course_code}</span>
+                            <span className="text-[10px] opacity-80">
+                              ({c.sessions} {c.sessions === 1 ? 'session' : 'sessions'})
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Step 2: Target Session(s) Confirmation Banner */}
+                  <div className="rounded-xl mct-inset mct-border-primary p-3.5 space-y-2.5">
+                    {overrideScope === 'single' && selectedLecture ? (
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="space-y-0.5 text-xs">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold mct-text-primary">
+                              {selectedLecture.course_code}
+                            </span>
+                            <span className="text-white font-semibold">
+                              {selectedLecture.course_title}
+                            </span>
+                            <span
+                              className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                                selectedLecture.is_active ? 'mct-badge-primary' : 'mct-badge-muted'
+                              }`}
+                            >
+                              {selectedLecture.is_active ? 'LIVE' : 'CLOSED'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            Session: {selectedLecture.lecture_date} • {selectedLecture.start_time}–
+                            {selectedLecture.end_time} • {selectedLecture.venue_name} •{' '}
+                            <strong className="text-slate-200">
+                              {selectedLectureRecords.length} present
+                            </strong>
+                          </div>
+                        </div>
+
+                        {selectedCourseLectures.length > 1 && (
+                          <select
+                            value={effectiveLectureId}
+                            onChange={(e) => setSelectedLectureId(e.target.value)}
+                            className="px-3 py-1.5 rounded-xl mct-input text-xs shrink-0"
+                          >
+                            {selectedCourseLectures.map((l) => (
+                              <option key={l.id} value={l.id}>
+                                {l.lecture_date} ({l.start_time}–{l.end_time})
+                                {l.is_active ? ' • LIVE' : ''}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                          <span className="font-semibold text-white">
+                            Select {selectedCourseCode} Sessions to Override ({multiSessionIds.length}/
+                            {selectedCourseLectures.length} selected)
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setMultiSessionIds(selectedCourseLectures.map((l) => l.id))
+                              }
+                              className="text-[11px] mct-text-primary hover:underline cursor-pointer"
+                            >
+                              Select All
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMultiSessionIds([])}
+                              className="text-[11px] text-slate-400 hover:text-white cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          {selectedCourseLectures.map((l) => {
+                            const checked = multiSessionIds.includes(l.id);
+                            return (
+                              <label
+                                key={l.id}
+                                className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer transition ${
+                                  checked
+                                    ? 'mct-bg-primary-soft mct-border-primary text-white'
+                                    : 'bg-white/[0.02] border-white/10 text-slate-400'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setMultiSessionIds((prev) => [...prev, l.id]);
+                                    } else {
+                                      setMultiSessionIds((prev) =>
+                                        prev.filter((id) => id !== l.id)
+                                      );
+                                    }
+                                  }}
+                                  style={{ accentColor: 'var(--mct-primary)' }}
+                                  className="w-3.5 h-3.5 shrink-0"
+                                />
+                                <span className="truncate font-mono text-[11px]">
+                                  {l.lecture_date} • {l.start_time}
+                                </span>
+                                {l.is_active && (
+                                  <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded mct-badge-primary font-bold">
+                                    LIVE
+                                  </span>
+                                )}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Step 3: Quick Reason Presets + Custom Note */}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[
+                        'Forgot phone / No device',
+                        'Dead battery',
+                        'Phone damaged / lost',
+                        'Network / GPS issue',
+                      ].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setManualNote(preset)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium ${
+                            manualNote === preset
+                              ? 'mct-btn-tinted'
+                              : 'mct-btn-ghost text-slate-400'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      value={manualNote}
+                      onChange={(e) => setManualNote(e.target.value)}
+                      placeholder="Custom override reason..."
+                      className="md:w-64 px-3 py-1.5 rounded-xl mct-input text-xs"
+                    />
+                  </div>
+
+                  {/* Step 4: Student Search + Multi-Select Batch Action */}
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        value={manualSearch}
+                        onChange={(e) => setManualSearch(e.target.value)}
+                        placeholder={`Search MCT students by name, Reg No, or S/N to mark present in ${selectedCourseCode}...`}
+                        className="w-full pl-10 pr-3 py-2.5 rounded-xl mct-input text-xs"
+                      />
+                    </div>
+                    {batchStudentIds.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={overrideBusy || targetOverrideLectureIds.length === 0}
+                        onClick={() => {
+                          const picked = state.whitelist.filter((w) =>
+                            batchStudentIds.includes(w.id)
+                          );
+                          void handleManualOverride(picked);
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl mct-btn-primary text-xs font-bold shrink-0"
+                      >
+                        <UserCheck className="w-4 h-4" />
+                        {overrideBusy
+                          ? 'Marking...'
+                          : `Mark ${batchStudentIds.length} Selected Present • ${selectedCourseCode}`}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Matching Students with Live Per-Course Attendance Status */}
+                  {manualCandidates.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {manualCandidates.map((s) => {
+                        const attendedMap = courseAttendanceByReg.get(s.reg_no.toUpperCase());
+                        const attendedCount = attendedMap ? attendedMap.size : 0;
+                        const totalCourseSessions = selectedCourseLectures.length;
+                        const missingTargetIds = targetOverrideLectureIds.filter(
+                          (lid) => !attendedMap?.has(lid)
+                        );
+                        const singleMode =
+                          overrideScope === 'single' && effectiveLectureId
+                            ? attendedMap?.get(effectiveLectureId)
+                            : undefined;
+                        const alreadyCovered =
+                          targetOverrideLectureIds.length > 0 && missingTargetIds.length === 0;
+                        const isBatchChecked = batchStudentIds.includes(s.id);
+
+                        return (
+                          <div
+                            key={s.id}
+                            className={`flex items-center justify-between gap-2.5 p-3 rounded-xl border text-xs transition ${
+                              alreadyCovered
+                                ? 'mct-inset opacity-85'
+                                : isBatchChecked
+                                ? 'mct-bg-primary-soft mct-border-primary'
+                                : 'mct-inset'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              {!alreadyCovered && (
+                                <input
+                                  type="checkbox"
+                                  checked={isBatchChecked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setBatchStudentIds((prev) => [...prev, s.id]);
+                                    } else {
+                                      setBatchStudentIds((prev) =>
+                                        prev.filter((id) => id !== s.id)
+                                      );
+                                    }
+                                  }}
+                                  style={{ accentColor: 'var(--mct-primary)' }}
+                                  className="mt-1 w-3.5 h-3.5 shrink-0 cursor-pointer"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <div className="font-semibold text-white truncate">
+                                  {s.full_name}
+                                </div>
+                                <div className="font-mono text-[11px] text-slate-400 truncate">
+                                  {s.reg_no} • S/N {s.sn}
+                                </div>
+                                <div className="text-[10px] text-slate-400 mt-0.5">
+                                  {selectedCourseCode} record:{' '}
+                                  <strong className="mct-text-primary">
+                                    {attendedCount}/{totalCourseSessions}
+                                  </strong>{' '}
+                                  {totalCourseSessions === 1 ? 'session' : 'sessions'}
+                                </div>
+                              </div>
+                            </div>
+
+                            {alreadyCovered ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg mct-badge-primary text-[10px] font-bold shrink-0">
+                                <CheckCircle2 className="w-3 h-3" />
+                                {singleMode
+                                  ? `Present (${singleMode.replace('_', ' ')})`
+                                  : 'All Marked'}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={overrideBusy || targetOverrideLectureIds.length === 0}
+                                onClick={() => void handleManualOverride([s])}
+                                className="px-3 py-1.5 rounded-lg mct-btn-primary text-[11px] font-semibold shrink-0"
+                              >
+                                {overrideScope === 'multi'
+                                  ? `Mark (${missingTargetIds.length})`
+                                  : `Mark ${selectedCourseCode}`}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Recent Manual Overrides in Selected Session (Quick Undo for CR & Admin) */}
+                  {selectedLectureOverrides.length > 0 && (
+                    <div className="pt-3 border-t border-white/10 space-y-2">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Manual Overrides in {selectedCourseCode} ({selectedLectureOverrides.length})
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedLectureOverrides.map((ov) => (
+                          <div
+                            key={ov.id}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl mct-inset text-[11px]"
+                          >
+                            <span className="text-white font-medium">{ov.full_name}</span>
+                            <span className="text-slate-400">({ov.notes || 'Override'})</span>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteAttendance(ov.id, true)}
+                              title="Undo Manual Override"
+                              className="text-rose-400 hover:text-rose-300 font-semibold cursor-pointer"
+                            >
+                              Undo
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
 
             {/* Attendance Records Table */}
             <div className="rounded-2xl mct-surface overflow-hidden">
-              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 flex-wrap">
                 <h3 className="text-sm font-semibold text-white">
                   Checked-In Students ({selectedLectureRecords.length})
+                  {selectedLecture ? ` — ${selectedLecture.course_code} (${selectedLecture.lecture_date})` : ''}
                 </h3>
               </div>
               {selectedLectureRecords.length === 0 ? (
@@ -1212,40 +1638,56 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                         <th className="px-4 py-3">Reg No</th>
                         <th className="px-4 py-3">Full Name</th>
                         <th className="px-4 py-3">Time</th>
-                        <th className="px-4 py-3">Mode</th>
+                        <th className="px-4 py-3">Mode &amp; Reason</th>
                         <th className="px-4 py-3">Distance</th>
-                        {isSuperAdmin && <th className="px-4 py-3 text-right">Override</th>}
+                        <th className="px-4 py-3 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5">
-                      {selectedLectureRecords.map((rec) => (
-                        <tr key={rec.id} className="hover:bg-white/[0.03]">
-                          <td className="px-4 py-3 font-mono mct-text-primary">{rec.reg_no}</td>
-                          <td className="px-4 py-3 text-white font-medium">{rec.full_name}</td>
-                          <td className="px-4 py-3 text-slate-400">
-                            {new Date(rec.checked_in_at).toLocaleTimeString()}
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className="px-2 py-0.5 rounded mct-badge-muted capitalize">
-                              {rec.mode.replace('_', ' ')}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-slate-400">
-                            {rec.distance_m != null ? `${rec.distance_m}m` : '—'}
-                          </td>
-                          {isSuperAdmin && (
-                            <td className="px-4 py-3 text-right">
-                              <button
-                                onClick={() => handleDeleteAttendance(rec.id)}
-                                className="text-rose-400 hover:text-rose-300 cursor-pointer"
-                                title="Delete Attendance Record"
-                              >
-                                <Trash2 className="w-4 h-4 inline" />
-                              </button>
+                      {selectedLectureRecords.map((rec) => {
+                        const isManual = rec.mode === 'manual_override';
+                        const canRemove = isSuperAdmin || isManual;
+                        return (
+                          <tr key={rec.id} className="hover:bg-white/[0.03]">
+                            <td className="px-4 py-3 font-mono mct-text-primary">{rec.reg_no}</td>
+                            <td className="px-4 py-3 text-white font-medium">{rec.full_name}</td>
+                            <td className="px-4 py-3 text-slate-400">
+                              {new Date(rec.checked_in_at).toLocaleTimeString()}
                             </td>
-                          )}
-                        </tr>
-                      ))}
+                            <td className="px-4 py-3">
+                              <span
+                                className={`px-2 py-0.5 rounded capitalize text-[11px] font-medium ${
+                                  isManual ? 'mct-badge-primary' : 'mct-badge-muted'
+                                }`}
+                              >
+                                {rec.mode.replace('_', ' ')}
+                              </span>
+                              {rec.notes && (
+                                <div className="text-[10px] text-slate-400 mt-0.5">
+                                  {rec.notes}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-slate-400">
+                              {rec.distance_m != null ? `${rec.distance_m}m` : '—'}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {canRemove ? (
+                                <button
+                                  onClick={() => void handleDeleteAttendance(rec.id, isManual)}
+                                  className="inline-flex items-center gap-1 text-rose-400 hover:text-rose-300 text-[11px] font-medium cursor-pointer"
+                                  title={isManual ? 'Undo Manual Override' : 'Delete Attendance Record'}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5 inline" />
+                                  {isManual && !isSuperAdmin ? 'Undo' : ''}
+                                </button>
+                              ) : (
+                                <span className="text-slate-600">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
