@@ -103,6 +103,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 }) => {
   const isSuperAdmin = user.role === 'super_admin';
   const appShortName = isSuperAdmin ? 'MCT AD' : 'MCT CR';
+  const staffDisplayLabel = isSuperAdmin ? 'Admin (MCT AD)' : `${user.full_name} (${appShortName})`;
   const [tab, setTab] = useState<StaffTab>('schedule');
   const [toast, setToast] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
@@ -1068,7 +1069,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                                   c.course_title,
                                   courseLecs,
                                   courseRecs,
-                                  `${user.full_name} (${appShortName})`,
+                                  staffDisplayLabel,
                                   isSuperAdmin ? 'amber' : 'emerald'
                                 )
                               }
@@ -1117,7 +1118,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                         exportLectureAttendancePdf(
                           selectedLecture,
                           selectedLectureRecords,
-                          `${user.full_name} (${appShortName})`,
+                          staffDisplayLabel,
                           isSuperAdmin ? 'amber' : 'emerald'
                         )
                       }
@@ -1152,7 +1153,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       exportDate,
                       state.lectures,
                       state.attendance,
-                      `${user.full_name} (${appShortName})`,
+                      staffDisplayLabel,
                       isSuperAdmin ? 'amber' : 'sky'
                     )
                   }
@@ -1360,7 +1361,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     exportWhitelistRosterPdf(
                       filteredWhitelist,
                       wlFilter.toUpperCase(),
-                      `${user.full_name} (${appShortName})`,
+                      staffDisplayLabel,
                       isSuperAdmin ? 'amber' : 'emerald'
                     )
                   }
@@ -1485,7 +1486,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           <StaffPaymentsPanel
             portal={portal}
             isSuperAdmin={isSuperAdmin}
-            staffLabel={`${user.full_name} (${appShortName})`}
+            staffLabel={staffDisplayLabel}
             items={state.paymentItems || []}
             submissions={state.paymentSubmissions || []}
             runAction={runAction}

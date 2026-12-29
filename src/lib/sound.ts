@@ -81,9 +81,12 @@ export function sendLiveNotification(
     Notification.permission === 'granted'
   ) {
     try {
+      const iconFile = title.includes('MCT AD')
+        ? 'icon-mct-ad-192.png?v=4'
+        : 'icon-mct-cr-192.png?v=4';
       new Notification(title, {
         body,
-        icon: `${import.meta.env.BASE_URL}icon-mct-cr-192.png`,
+        icon: `${import.meta.env.BASE_URL}${iconFile}`,
       });
     } catch {
       // Ignore Notification constructor issues on restricted mobile browsers
