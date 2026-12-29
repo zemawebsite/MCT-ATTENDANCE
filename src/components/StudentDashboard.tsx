@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   BookOpen,
   Calendar,
   CheckCircle2,
@@ -21,10 +22,17 @@ import {
   User,
   Wifi,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { getDeviceFingerprint } from '../lib/fingerprint';
 import { captureCurrentPosition, evaluateGeofence } from '../lib/geo';
 import { exportStudentAttendanceTranscriptPdf } from '../lib/pdf';
+import { formatNaira } from '../lib/receipt';
+import {
+  enableStudentNotifications,
+  isStudentNotificationsSetupDone,
+  sendStudentNotification,
+} from '../lib/sound';
 import {
   completeApprovedPasswordChange,
   submitAttendanceCheckIn,
@@ -93,6 +101,120 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [reqFeedback, setReqFeedback] = useState<string | null>(null);
   const [approvedNewPassword, setApprovedNewPassword] = useState('');
   const [pwdFeedback, setPwdFeedback] = useState<string | null>(null);
+
+  // Student live payment notifications (item name + amount)
+  const seenKey = `mct_as_seen_payment_items_${user.id}`;
+  const [notifyDone, setNotifyDone] = useState<boolean>(() => isStudentNotificationsSetupDone());
+  const [seenPaymentIds, setSeenPaymentIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(seenKey);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [paymentToast, setPaymentToast] = useState<{ title: string; body: string } | null>(null);
+  const alertedItemIdsRef = useRef<Set<string>>(new Set());
+  const prevSubStatusRef = useRef<Map<string, string>>(new Map());
+
+  useEffect(() => {
+    if (!paymentToast) return;
+    const t = window.setTimeout(() => setPaymentToast(null), 7000);
+    return () => window.clearTimeout(t);
+  }, [paymentToast]);
+
+  const markPaymentItemsSeen = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return;
+      setSeenPaymentIds((prev) => {
+        const merged = Array.from(new Set([...prev, ...ids]));
+        try {
+          localStorage.setItem(seenKey, JSON.stringify(merged));
+        } catch {
+          // Ignore storage quota errors
+        }
+        return merged;
+      });
+    },
+    [seenKey]
+  );
+
+  const unseenPaymentItems = useMemo(() => {
+    const submittedIds = new Set((state.paymentSubmissions || []).map((s) => s.item_id));
+    const seenSet = new Set(seenPaymentIds);
+    return (state.paymentItems || []).filter(
+      (item) => item.is_active && !submittedIds.has(item.id) && !seenSet.has(item.id)
+    );
+  }, [state.paymentItems, state.paymentSubmissions, seenPaymentIds]);
+
+  // Fire live sound + OS notification whenever a brand-new payment item is published
+  useEffect(() => {
+    const newlyArrived = unseenPaymentItems.filter((item) => !alertedItemIdsRef.current.has(item.id));
+    if (newlyArrived.length === 0) return;
+
+    for (const item of newlyArrived) {
+      alertedItemIdsRef.current.add(item.id);
+    }
+
+    const latest = newlyArrived[0];
+    const itemName = latest.course_code ? `[${latest.course_code}] ${latest.title}` : latest.title;
+    const amountText = formatNaira(latest.amount_ngn);
+    const notifTitle =
+      newlyArrived.length > 1
+        ? `MCT AS — ${newlyArrived.length} New Payments Available`
+        : 'MCT AS — New Payment Available';
+    const notifBody =
+      newlyArrived.length > 1
+        ? `${itemName} (${amountText}) and ${newlyArrived.length - 1} other item(s) ready in Payments.`
+        : `${itemName} — Amount: ${amountText}. Tap Payments to view bank details & upload receipt.`;
+
+    sendStudentNotification(notifTitle, notifBody, 'notify');
+    setPaymentToast({ title: notifTitle, body: notifBody });
+  }, [unseenPaymentItems]);
+
+  // Also notify student when a submitted payment receipt gets approved or rejected
+  useEffect(() => {
+    const prevMap = prevSubStatusRef.current;
+    const itemById = new Map((state.paymentItems || []).map((i) => [i.id, i]));
+
+    for (const sub of state.paymentSubmissions || []) {
+      const oldStatus = prevMap.get(sub.id);
+      if (oldStatus && oldStatus !== sub.status) {
+        const it = itemById.get(sub.item_id);
+        const itemLabel = it ? it.title : 'Payment Item';
+        const amountLabel = formatNaira(sub.amount_paid);
+        if (sub.status === 'approved') {
+          const t = 'MCT AS — Payment Verified ✓';
+          const b = `${itemLabel} (${amountLabel}) has been approved!`;
+          sendStudentNotification(t, b, 'success');
+          setPaymentToast({ title: t, body: b });
+        } else if (sub.status === 'rejected') {
+          const t = 'MCT AS — Receipt Needs Re-upload';
+          const b = `${itemLabel} (${amountLabel}): ${sub.review_note || 'Please upload a clearer receipt.'}`;
+          sendStudentNotification(t, b, 'alert');
+          setPaymentToast({ title: t, body: b });
+        }
+      }
+      prevMap.set(sub.id, sub.status);
+    }
+  }, [state.paymentSubmissions, state.paymentItems]);
+
+  const handleOpenPaymentsTab = () => {
+    setTab('payments');
+    setPaymentToast(null);
+    if (unseenPaymentItems.length > 0) {
+      markPaymentItemsSeen(unseenPaymentItems.map((i) => i.id));
+    }
+  };
+
+  const handleEnableStudentAlerts = async () => {
+    await enableStudentNotifications();
+    setNotifyDone(true);
+    setPaymentToast({
+      title: 'Notifications Enabled',
+      body: 'You will be alerted with item names and amounts whenever new payments or textbooks are posted.',
+    });
+  };
 
   const today = todayIso();
   const firstName = user.full_name.split(' ')[1] || user.full_name.split(' ')[0];
@@ -301,17 +423,99 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
             <p className="text-xs text-slate-400 font-mono">{user.reg_no}</p>
           </div>
-          <button
-            onClick={onLogout}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 transition"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Sign Out
-          </button>
+          <div className="flex items-center gap-2">
+            {!notifyDone && (
+              <button
+                type="button"
+                onClick={() => void handleEnableStudentAlerts()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                Enable Alerts
+              </button>
+            )}
+            <button
+              onClick={onLogout}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 transition"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sign Out
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-5 space-y-5">
+        {/* Live Student Payment Notification Banner (Item Name + Exact Amount) */}
+        {unseenPaymentItems.length > 0 && tab !== 'payments' && (
+          <div className="rounded-2xl bg-emerald-950/60 border border-emerald-500/40 p-4 space-y-3 animate-step-forward">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
+                  <Bell className="w-4 h-4 animate-bounce" />
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                    {unseenPaymentItems.length === 1
+                      ? 'New Payment Available'
+                      : `${unseenPaymentItems.length} New Payments Available`}
+                  </div>
+                  <div className="space-y-1">
+                    {unseenPaymentItems.slice(0, 3).map((item) => (
+                      <div key={item.id} className="text-xs text-white flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold">
+                          {item.course_code ? `[${item.course_code}] ` : ''}
+                          {item.title}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/30 font-mono font-bold text-emerald-300">
+                          {formatNaira(item.amount_ngn)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => markPaymentItemsSeen(unseenPaymentItems.map((i) => i.id))}
+                className="p-1 rounded-lg text-slate-400 hover:text-white shrink-0"
+                title="Dismiss notification"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleOpenPaymentsTab}
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+              >
+                View Details & Pay →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Toast Alert for Live Updates */}
+        {paymentToast && (
+          <div className="fixed bottom-20 right-4 left-4 sm:left-auto sm:w-96 z-40 rounded-2xl bg-slate-900 border border-emerald-500/40 p-3.5 shadow-2xl flex items-start justify-between gap-2.5 animate-step-forward">
+            <div className="flex items-start gap-2.5 text-xs">
+              <Bell className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold text-white">{paymentToast.title}</div>
+                <div className="text-slate-300 mt-0.5 leading-snug">{paymentToast.body}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPaymentToast(null)}
+              className="text-slate-400 hover:text-white p-0.5 shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Offline Pending Sync Banner */}
         {offlineQueue.length > 0 && (
           <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
@@ -889,12 +1093,22 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           ).map(({ id, label, icon: Icon }) => (
             <button
               key={id}
-              onClick={() => setTab(id)}
-              className={`py-3 flex flex-col items-center gap-1 text-[11px] font-medium transition ${
+              onClick={() => {
+                if (id === 'payments') handleOpenPaymentsTab();
+                else setTab(id);
+              }}
+              className={`relative py-3 flex flex-col items-center gap-1 text-[11px] font-medium transition ${
                 tab === id ? 'text-emerald-400' : 'text-slate-500 hover:text-slate-300'
               }`}
             >
-              <Icon className="w-5 h-5" />
+              <div className="relative">
+                <Icon className="w-5 h-5" />
+                {id === 'payments' && unseenPaymentItems.length > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-extrabold flex items-center justify-center shadow">
+                    {unseenPaymentItems.length}
+                  </span>
+                )}
+              </div>
               {label}
             </button>
           ))}

@@ -5,6 +5,7 @@
 
 const SOUND_PREF_KEY = 'mct_staff_sound_enabled';
 const NOTIFY_SETUP_KEY = 'mct_staff_notify_setup_done';
+const STUDENT_NOTIFY_KEY = 'mct_student_notify_setup_done';
 
 let audioCtx: AudioContext | null = null;
 
@@ -69,29 +70,77 @@ export async function enableSoundAndNotifications(): Promise<boolean> {
   return true;
 }
 
+function dispatchOsNotification(title: string, body: string, iconFile: string): void {
+  if (
+    typeof window === 'undefined' ||
+    !('Notification' in window) ||
+    Notification.permission !== 'granted'
+  ) {
+    return;
+  }
+  const icon = `${import.meta.env.BASE_URL}${iconFile}`;
+  try {
+    new Notification(title, { body, icon });
+  } catch {
+    // Android standalone PWAs require ServiceWorkerRegistration.showNotification
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((reg) => reg.showNotification(title, { body, icon }))
+        .catch(() => {});
+    }
+  }
+}
+
+export function isStudentNotificationsSetupDone(): boolean {
+  try {
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+      return true;
+    }
+    return localStorage.getItem(STUDENT_NOTIFY_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export async function enableStudentNotifications(): Promise<boolean> {
+  getAudioContext();
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    if (Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {
+        // Ignore permission dialog issues
+      }
+    }
+  }
+  try {
+    localStorage.setItem(STUDENT_NOTIFY_KEY, 'true');
+  } catch {
+    // Ignore
+  }
+  playSystemSound('notify');
+  return true;
+}
+
+export function sendStudentNotification(
+  title: string,
+  body: string,
+  sound: SystemSoundType = 'notify'
+): void {
+  playSystemSound(sound);
+  dispatchOsNotification(title, body, 'icon-student-192.png?v=4');
+}
+
 export function sendLiveNotification(
   title: string,
   body: string,
   sound: SystemSoundType = 'notify'
 ): void {
   playSystemSound(sound);
-  if (
-    typeof window !== 'undefined' &&
-    'Notification' in window &&
-    Notification.permission === 'granted'
-  ) {
-    try {
-      const iconFile = title.includes('MCT AD')
-        ? 'icon-mct-ad-192.png?v=4'
-        : 'icon-mct-cr-192.png?v=4';
-      new Notification(title, {
-        body,
-        icon: `${import.meta.env.BASE_URL}${iconFile}`,
-      });
-    } catch {
-      // Ignore Notification constructor issues on restricted mobile browsers
-    }
-  }
+  const iconFile = title.includes('MCT AD')
+    ? 'icon-mct-ad-192.png?v=4'
+    : 'icon-mct-cr-192.png?v=4';
+  dispatchOsNotification(title, body, iconFile);
 }
 
 function playTone(
