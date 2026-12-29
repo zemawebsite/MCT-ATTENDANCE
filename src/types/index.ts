@@ -9,6 +9,7 @@ export type AdminTabKey =
   | 'accounts'
   | 'audit'
   | 'admin'
+  | 'backup'
   | 'trash';
 
 export interface WhitelistStudent {
@@ -199,6 +200,30 @@ export interface SystemSettings {
   student_lockdown_until?: string | null;
   student_lockdown_started_at?: string | null;
   student_lockdown_by?: string | null;
+  last_backup_at?: string | null;
+  last_backup_by?: string | null;
+  last_backup_summary?: string | null;
+}
+
+export interface SavedVenue {
+  id: string;
+  name: string;
+  gps_lat: number;
+  gps_lng: number;
+  geofence_radius_m: number;
+  created_by?: string | null;
+  created_at: string;
+  updated_at?: string | null;
+}
+
+export interface BackupLogItem {
+  id: string;
+  created_by?: string | null;
+  backup_type: string;
+  row_counts_json: string;
+  size_bytes: number;
+  notes?: string | null;
+  created_at: string;
 }
 
 export interface PortalLockdownStatus {

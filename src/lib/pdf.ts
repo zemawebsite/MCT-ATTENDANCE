@@ -967,3 +967,64 @@ export function exportStudentPaymentsClearancePdf(
     monoCols: [4],
   });
 }
+
+// ============================================================================
+// 8. STUDENT 75% EXAM ELIGIBILITY & ANALYTICS REPORT PDF (MCT AS)
+// ============================================================================
+export interface CourseEligibilityRow {
+  courseCode: string;
+  courseTitle: string;
+  held: number;
+  attended: number;
+  percentage: number;
+  eligible: boolean;
+  forecast: string;
+}
+
+export function exportStudentEligibilityPdf(
+  user: UserProfile,
+  rows: CourseEligibilityRow[],
+  overall: { attended: number; held: number; percentage: number; eligible: boolean }
+): void {
+  const verdict = overall.eligible ? 'ELIGIBLE (>= 75%)' : 'AT RISK (< 75%)';
+
+  // A4 Portrait usable width = 182mm: 10 + 24 + 54 + 18 + 20 + 18 + 38 = 182mm exact!
+  buildAndSaveMctPdf({
+    filename: `MCT_Exam_Eligibility_${user.reg_no || user.full_name}`,
+    orientation: 'portrait',
+    theme: 'emerald',
+    portalBadge: 'MCT AS',
+    reportTitle: 'Attendance Score & Exam Eligibility Report',
+    reportSubtitle: `${user.full_name}  •  Reg No: ${user.reg_no || 'N/A'}  •  75% Departmental Rule`,
+    watermarkText: 'MCT ELIGIBILITY REPORT',
+    exportedBy: `${user.full_name} (${user.reg_no || 'Student'})`,
+    includeSignatureBlock: true,
+    metrics: [
+      { label: 'Student Name', value: user.full_name },
+      { label: 'Reg Number', value: user.reg_no || 'N/A' },
+      { label: 'Overall Score', value: `${overall.percentage}% (${overall.attended}/${overall.held})` },
+      { label: 'Exam Verdict', value: verdict },
+    ],
+    headers: ['S/N', 'Course', 'Course Title', 'Held', 'Attended', 'Score', 'Status / Target'],
+    rows: rows.map((r, idx) => [
+      String(idx + 1),
+      r.courseCode,
+      r.courseTitle,
+      String(r.held),
+      String(r.attended),
+      `${r.percentage}%`,
+      `${r.eligible ? 'ELIGIBLE' : 'AT RISK'} — ${r.forecast}`,
+    ]),
+    columnWidthsMm: {
+      0: 10,
+      1: 24,
+      2: 54,
+      3: 18,
+      4: 20,
+      5: 18,
+      6: 38,
+    },
+    centerCols: [0, 3, 4, 5],
+    monoCols: [1],
+  });
+}

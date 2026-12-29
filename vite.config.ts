@@ -18,6 +18,9 @@ export default defineConfig({
       },
       output: {
         manualChunks: {
+          reactVendor: ['react', 'react-dom'],
+          icons: ['lucide-react'],
+          leafletMap: ['leaflet'],
           pdfEngine: ['jspdf', 'jspdf-autotable'],
         },
       },
@@ -27,6 +30,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       registerType: 'autoUpdate',
       injectRegister: false, // Each portal registers sw.js under its own isolated scope (/mct-as/, /mct-cr/, /mct-ad/)
       manifest: false, // Each portal ships its own isolated manifest.webmanifest
@@ -38,23 +44,9 @@ export default defineConfig({
         'icon-mct-ad-192.png',
         'icon-mct-ad-512.png',
       ],
-      workbox: {
+      injectManifest: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        inlineWorkboxRuntime: true,
-        skipWaiting: true,
-        clientsClaim: true,
-        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webmanifest}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/rest\/v1\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'mct-api-cache',
-              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 },
-            },
-          },
-        ],
       },
     }),
   ],

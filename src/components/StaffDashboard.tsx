@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -10,6 +10,7 @@ import {
   Clock,
   CreditCard,
   Crosshair,
+  DatabaseBackup,
   Download,
   Edit3,
   FileSpreadsheet,
@@ -39,6 +40,7 @@ import {
   sendLiveNotification,
   type SystemSoundType,
 } from '../lib/sound';
+import { subscribeDeviceToWebPush } from '../lib/push';
 import { usePortalTheme } from '../lib/theme';
 import { getPresenceStatus } from '../lib/presence';
 import { getArchiveStatus, type LectureArchiveStatus } from '../lib/lectureArchive';
@@ -73,15 +75,31 @@ import {
   markPortalInstalled,
 } from '../lib/pwa';
 import type { Lecture, UserProfile, WhitelistStudent } from '../types';
-import { AdminAccountsPanel } from './AdminAccountsPanel';
-import { AdminAuditLogPanel } from './AdminAuditLogPanel';
-import { AdminLockdownPanel } from './AdminLockdownPanel';
-import { AdminTrashPanel } from './AdminTrashPanel';
 import { EditLectureModal } from './EditLectureModal';
 import { GeofenceControlCard } from './GeofenceControlCard';
 import { LiquidThemeToggle } from './LiquidThemeToggle';
-import { PastCoursesPanel } from './PastCoursesPanel';
-import { StaffPaymentsPanel } from './StaffPaymentsPanel';
+
+const AdminAccountsPanel = lazy(() =>
+  import('./AdminAccountsPanel').then((m) => ({ default: m.AdminAccountsPanel }))
+);
+const AdminAuditLogPanel = lazy(() =>
+  import('./AdminAuditLogPanel').then((m) => ({ default: m.AdminAuditLogPanel }))
+);
+const AdminBackupPanel = lazy(() =>
+  import('./AdminBackupPanel').then((m) => ({ default: m.AdminBackupPanel }))
+);
+const AdminLockdownPanel = lazy(() =>
+  import('./AdminLockdownPanel').then((m) => ({ default: m.AdminLockdownPanel }))
+);
+const AdminTrashPanel = lazy(() =>
+  import('./AdminTrashPanel').then((m) => ({ default: m.AdminTrashPanel }))
+);
+const PastCoursesPanel = lazy(() =>
+  import('./PastCoursesPanel').then((m) => ({ default: m.PastCoursesPanel }))
+);
+const StaffPaymentsPanel = lazy(() =>
+  import('./StaffPaymentsPanel').then((m) => ({ default: m.StaffPaymentsPanel }))
+);
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -106,6 +124,7 @@ type StaffTab =
   | 'accounts'
   | 'audit'
   | 'admin'
+  | 'backup'
   | 'trash';
 
 function todayIso(): string {
@@ -140,6 +159,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       );
     }
     if (!isSubAdmin) return true;
+    if (tabId === 'backup') return false;
     const allowed = user.allowed_tabs || [];
     return allowed.includes(permTab);
   };
@@ -326,10 +346,22 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
   const handleEnableNotifications = async () => {
     await enableSoundAndNotifications();
+    const pushRes = await subscribeDeviceToWebPush(portal);
     setNotifySetupDone(true);
-    setToast(`Live sound & notifications enabled for ${appShortName}!`);
-    setTimeout(() => setToast(null), 4000);
+    setToast(
+      pushRes.ok
+        ? `Live sound & lock-screen push alerts enabled for ${appShortName}!`
+        : `Live sound enabled for ${appShortName}! (${pushRes.error || 'Open browser notifications for lock-screen alerts'})`
+    );
+    setTimeout(() => setToast(null), 5000);
   };
+
+  // Silently sync Web Push subscription if notification permission is already granted
+  useEffect(() => {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      void subscribeDeviceToWebPush(portal);
+    }
+  }, [portal]);
 
   // --- Schedule / New Lecture Form ---
   const [courseCode, setCourseCode] = useState('');
@@ -438,6 +470,27 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       `Saved course schedule for ${updates.course_code} (${formatDistance(updates.geofence_radius_m)} zone live!).`
     );
     return Boolean(res?.ok);
+  };
+
+  const handleSaveVenue = async (venue: {
+    name: string;
+    gps_lat: number;
+    gps_lng: number;
+    geofence_radius_m: number;
+  }): Promise<boolean> => {
+    const res = await runAction(
+      { action: 'save_venue', venue },
+      `Saved location "${venue.name}" (${formatDistance(venue.geofence_radius_m)}) for reuse!`
+    );
+    return Boolean(res?.ok);
+  };
+
+  const handleDeleteVenue = async (venueId: string): Promise<void> => {
+    await runAction(
+      { action: 'delete_venue', venue_id: venueId },
+      'Removed saved location.',
+      'alert'
+    );
   };
 
   const handleToggleLecture = async (lec: Lecture) => {
@@ -1085,6 +1138,15 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       label: 'System Control',
                       icon: Settings,
                     },
+                    ...(isPrimarySuperAdmin
+                      ? [
+                          {
+                            id: 'backup' as const,
+                            label: 'Backup',
+                            icon: DatabaseBackup,
+                          },
+                        ]
+                      : []),
                     {
                       id: 'trash' as const,
                       label: `Trash (${trashCount})`,
@@ -1183,14 +1245,19 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 </div>
               </div>
 
-              {/* Precision Multi-Sample Geofencing & Radius Studio */}
+              {/* Precision Multi-Sample Geofencing, Saved Locations & Radius Studio */}
               <GeofenceControlCard
                 gpsLat={gpsLat}
                 gpsLng={gpsLng}
                 radiusM={radiusM}
+                venueName={venueName}
+                savedVenues={state.savedVenues || []}
                 onChangeLat={setGpsLat}
                 onChangeLng={setGpsLng}
                 onChangeRadius={setRadiusM}
+                onChangeVenueName={setVenueName}
+                onSaveVenue={handleSaveVenue}
+                onDeleteVenue={handleDeleteVenue}
                 onCaptureFeedback={(msg, isWarning) =>
                   notify(msg, isWarning ? 'alert' : 'success')
                 }
@@ -1361,21 +1428,23 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
         {/* TAB 1B: PAST COURSES ARCHIVE (AUTO-MOVED AFTER 15 HOURS) */}
         {tab === 'past' && canSeeTab('schedule') && (
-          <PastCoursesPanel
-            pastLectures={pastLectures}
-            allLectures={state.lectures}
-            attendance={state.attendance}
-            whitelistCount={state.whitelist.length}
-            archiveMeta={lectureArchiveMeta}
-            nowTick={nowTick}
-            staffDisplayLabel={staffDisplayLabel}
-            pdfAccentTheme={isSuperAdmin ? 'amber' : 'sky'}
-            onRestoreToLive={(lec) => handleArchiveLecture(lec, true)}
-            onDeleteLecture={handleDeleteLecture}
-            onCloneLecture={handleCloneLecture}
-            onOpenInAttendance={handleOpenInAttendance}
-            onEditLecture={(lec) => setEditingLecture(lec)}
-          />
+          <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Loading Past Courses...</div>}>
+            <PastCoursesPanel
+              pastLectures={pastLectures}
+              allLectures={state.lectures}
+              attendance={state.attendance}
+              whitelistCount={state.whitelist.length}
+              archiveMeta={lectureArchiveMeta}
+              nowTick={nowTick}
+              staffDisplayLabel={staffDisplayLabel}
+              pdfAccentTheme={isSuperAdmin ? 'amber' : 'sky'}
+              onRestoreToLive={(lec) => handleArchiveLecture(lec, true)}
+              onDeleteLecture={handleDeleteLecture}
+              onCloneLecture={handleCloneLecture}
+              onOpenInAttendance={handleOpenInAttendance}
+              onEditLecture={(lec) => setEditingLecture(lec)}
+            />
+          </Suspense>
         )}
 
         {/* TAB 2: ATTENDANCE LISTS, EXPORTS & MANUAL OVERRIDE */}
@@ -2206,14 +2275,16 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
         {/* TAB 2B: PAYMENTS & TEXTBOOKS VERIFICATION */}
         {tab === 'payments' && (
-          <StaffPaymentsPanel
-            portal={portal}
-            isSuperAdmin={isSuperAdmin}
-            staffLabel={staffDisplayLabel}
-            items={state.paymentItems || []}
-            submissions={state.paymentSubmissions || []}
-            runAction={runAction}
-          />
+          <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Loading Payments...</div>}>
+            <StaffPaymentsPanel
+              portal={portal}
+              isSuperAdmin={isSuperAdmin}
+              staffLabel={staffDisplayLabel}
+              items={state.paymentItems || []}
+              submissions={state.paymentSubmissions || []}
+              runAction={runAction}
+            />
+          </Suspense>
         )}
 
         {/* TAB 4: REQUESTS & EMERGENCY DEVICE UNBIND */}
@@ -2369,36 +2440,42 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
         {/* TAB 5: ACCOUNTS (CR sees Student Accounts; Primary Admin sees + Add Staff & all roles) */}
         {tab === 'accounts' && canSeeTab('accounts') && (
-          <AdminAccountsPanel
-            currentUserId={user.id}
-            isPrimarySuperAdmin={isPrimarySuperAdmin}
-            isCourseRep={!isSuperAdmin}
-            users={state.users}
-            nowTick={nowTick}
-            onUnbindDevice={(u) => void handleUnbindDevice(u)}
-            onDeleteAccount={(u) => void handleDeleteUserAccount(u)}
-            runAction={runAction}
-          />
+          <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Loading Accounts...</div>}>
+            <AdminAccountsPanel
+              currentUserId={user.id}
+              isPrimarySuperAdmin={isPrimarySuperAdmin}
+              isCourseRep={!isSuperAdmin}
+              users={state.users}
+              nowTick={nowTick}
+              onUnbindDevice={(u) => void handleUnbindDevice(u)}
+              onDeleteAccount={(u) => void handleDeleteUserAccount(u)}
+              runAction={runAction}
+            />
+          </Suspense>
         )}
 
         {/* TAB 6: AUDIT LOG (DEDICATED — 50 PER PAGE + DELETE TO TRASH) */}
         {tab === 'audit' && isSuperAdmin && canSeeTab('audit') && (
-          <AdminAuditLogPanel
-            events={state.securityEvents}
-            runAction={runAction}
-          />
+          <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Loading Audit Log...</div>}>
+            <AdminAuditLogPanel
+              events={state.securityEvents}
+              runAction={runAction}
+            />
+          </Suspense>
         )}
 
         {/* TAB 7: SYSTEM CONTROL (LOCKDOWN & GEOFENCE SETTINGS) */}
         {tab === 'admin' && isSuperAdmin && canSeeTab('admin') && (
           <div className="space-y-5">
             {/* Student Portal Lockdown & Maintenance Shutdown Command Center */}
-            <AdminLockdownPanel
-              settings={state.settings}
-              activeLectureCount={state.lectures.filter((l) => l.is_active).length}
-              securityEvents={state.securityEvents}
-              runAction={runAction}
-            />
+            <Suspense fallback={<div className="py-8 text-center text-xs text-slate-400">Loading Lockdown Controls...</div>}>
+              <AdminLockdownPanel
+                settings={state.settings}
+                activeLectureCount={state.lectures.filter((l) => l.is_active).length}
+                securityEvents={state.securityEvents}
+                runAction={runAction}
+              />
+            </Suspense>
 
             {/* System Settings */}
             <form
@@ -2466,12 +2543,38 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           </div>
         )}
 
-        {/* TAB 8 (ALWAYS LAST): TRASH BIN — RESTORE OR PERMANENTLY DELETE */}
+        {/* TAB 8: BACKUP & RECOVERY (PRIMARY SUPER ADMIN) */}
+        {tab === 'backup' && isPrimarySuperAdmin && (
+          <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Loading Backup Center...</div>}>
+            <AdminBackupPanel
+              portal={portal}
+              isPrimarySuperAdmin={isPrimarySuperAdmin}
+              settings={state.settings}
+              backupLogs={state.backupLogs || []}
+              counts={{
+                whitelist: state.whitelist.length,
+                users: state.users.length,
+                savedVenues: (state.savedVenues || []).length,
+                lectures: state.lectures.length,
+                attendance: state.attendance.length,
+                payments: (state.paymentSubmissions || []).length,
+                requests: state.changeRequests.length,
+                auditLogs: state.securityEvents.length,
+                trash: (state.trash || []).length,
+              }}
+              runAction={runAction}
+            />
+          </Suspense>
+        )}
+
+        {/* TAB 9 (ALWAYS LAST): TRASH BIN — RESTORE OR PERMANENTLY DELETE */}
         {tab === 'trash' && isSuperAdmin && canSeeTab('trash') && (
-          <AdminTrashPanel
-            items={state.trash || []}
-            runAction={runAction}
-          />
+          <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Loading Trash Bin...</div>}>
+            <AdminTrashPanel
+              items={state.trash || []}
+              runAction={runAction}
+            />
+          </Suspense>
         )}
       </div>
 
@@ -2479,8 +2582,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       {editingLecture && (
         <EditLectureModal
           lecture={editingLecture}
+          savedVenues={state.savedVenues || []}
           onClose={() => setEditingLecture(null)}
           onSave={handleSaveEditedLecture}
+          onSaveVenue={handleSaveVenue}
+          onDeleteVenue={handleDeleteVenue}
           onCaptureFeedback={(msg, isWarning) =>
             notify(msg, isWarning ? 'alert' : 'success')
           }

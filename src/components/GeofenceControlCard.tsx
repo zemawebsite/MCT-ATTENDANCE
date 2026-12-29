@@ -1,6 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bookmark,
+  BookmarkPlus,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -9,6 +12,8 @@ import {
   Map as MapIcon,
   MapPin,
   Radio,
+  Trash2,
+  X,
 } from 'lucide-react';
 import {
   capturePrecisionPosition,
@@ -22,15 +27,29 @@ import {
   isLikelyDesktopDevice,
   type GeoFix,
 } from '../lib/geo';
-import { InteractiveMapPicker } from './InteractiveMapPicker';
+import type { SavedVenue } from '../types';
+
+const InteractiveMapPicker = lazy(() =>
+  import('./InteractiveMapPicker').then((m) => ({ default: m.InteractiveMapPicker }))
+);
 
 interface GeofenceControlCardProps {
   gpsLat: string;
   gpsLng: string;
   radiusM: string;
+  venueName?: string;
+  savedVenues?: SavedVenue[];
   onChangeLat: (v: string) => void;
   onChangeLng: (v: string) => void;
   onChangeRadius: (v: string) => void;
+  onChangeVenueName?: (v: string) => void;
+  onSaveVenue?: (venue: {
+    name: string;
+    gps_lat: number;
+    gps_lng: number;
+    geofence_radius_m: number;
+  }) => Promise<boolean>;
+  onDeleteVenue?: (venueId: string) => Promise<void>;
   onCaptureFeedback?: (msg: string, isWarning?: boolean) => void;
   compact?: boolean;
 }
@@ -50,9 +69,14 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
   gpsLat,
   gpsLng,
   radiusM,
+  venueName,
+  savedVenues = [],
   onChangeLat,
   onChangeLng,
   onChangeRadius,
+  onChangeVenueName,
+  onSaveVenue,
+  onDeleteVenue,
   onCaptureFeedback,
   compact = false,
 }) => {
@@ -63,6 +87,10 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
   const [liveFix, setLiveFix] = useState<GeoFix | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [pinNote, setPinNote] = useState<string | null>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveName, setSaveName] = useState('');
+  const [savingVenue, setSavingVenue] = useState(false);
+  const [activeVenueId, setActiveVenueId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -115,6 +143,7 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
     setLocking(true);
     setGpsError(null);
     setPinNote(null);
+    setActiveVenueId(null);
 
     try {
       const fix = await capturePrecisionPosition({
@@ -152,7 +181,47 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
     onChangeLng(nextLng.toFixed(6));
     setLiveFix(null);
     setGpsError(null);
+    setActiveVenueId(null);
     setPinNote(`Pinned exact spot on map: ${nextLat.toFixed(6)}, ${nextLng.toFixed(6)}`);
+  };
+
+  const handleSelectVenue = (venue: SavedVenue) => {
+    setActiveVenueId(venue.id);
+    setLiveFix(null);
+    setGpsError(null);
+    onChangeLat(Number(venue.gps_lat).toFixed(6));
+    onChangeLng(Number(venue.gps_lng).toFixed(6));
+    onChangeRadius(String(venue.geofence_radius_m));
+    setUnit(venue.geofence_radius_m >= 1000 ? 'km' : 'm');
+    onChangeVenueName?.(venue.name);
+    setPinNote(`Loaded saved hall: ${venue.name} (${formatDistance(venue.geofence_radius_m)})`);
+    onCaptureFeedback?.(`Loaded saved location: ${venue.name}`);
+  };
+
+  const handleConfirmSaveVenue = async () => {
+    if (!onSaveVenue || !hasValidCoords) return;
+    const trimmed = saveName.trim();
+    if (!trimmed) {
+      onCaptureFeedback?.('Enter a name for this hall/location first.', true);
+      return;
+    }
+    setSavingVenue(true);
+    try {
+      const ok = await onSaveVenue({
+        name: trimmed,
+        gps_lat: Number(parsedLat.toFixed(6)),
+        gps_lng: Number(parsedLng.toFixed(6)),
+        geofence_radius_m: numericRadiusM,
+      });
+      if (ok) {
+        onChangeVenueName?.(trimmed);
+        setSaveOpen(false);
+        setSaveName('');
+        setPinNote(`Saved "${trimmed}" to reusable hall locations!`);
+      }
+    } finally {
+      setSavingVenue(false);
+    }
   };
 
   return (
@@ -164,7 +233,7 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
           Exact Location Pin &amp; Spread
         </span>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
             onClick={() => setShowMap((v) => !v)}
@@ -195,6 +264,124 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Saved Locations Picker (1-Tap Switch Between Multiple Saved Halls!) */}
+      {(savedVenues.length > 0 || onSaveVenue) && (
+        <div className="rounded-xl mct-surface p-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[10.5px] font-semibold text-slate-300 flex items-center gap-1.5">
+              <Bookmark className="w-3 h-3 mct-text-primary shrink-0" />
+              Saved Locations ({savedVenues.length})
+            </span>
+
+            {onSaveVenue && !saveOpen && (
+              <button
+                type="button"
+                disabled={!hasValidCoords}
+                onClick={() => {
+                  setSaveName(venueName?.trim() || '');
+                  setSaveOpen(true);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg mct-btn-tinted text-[10.5px] font-semibold disabled:opacity-45"
+              >
+                <BookmarkPlus className="w-3 h-3" />
+                Save This Location
+              </button>
+            )}
+          </div>
+
+          {/* Inline Save Location Form */}
+          {saveOpen && onSaveVenue && (
+            <div className="flex items-center gap-1.5">
+              <input
+                value={saveName}
+                onChange={(e) => setSaveName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleConfirmSaveVenue();
+                  }
+                }}
+                placeholder="Hall name (e.g. MCT Hall A, Lab 2)"
+                autoFocus
+                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg mct-input text-[11px]"
+              />
+              <button
+                type="button"
+                disabled={savingVenue}
+                onClick={() => void handleConfirmSaveVenue()}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg mct-btn-primary text-[11px] font-semibold shrink-0"
+              >
+                {savingVenue ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => setSaveOpen(false)}
+                aria-label="Cancel save location"
+                className="p-1.5 rounded-lg mct-btn-ghost shrink-0"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          {/* Selectable Saved Location Chips */}
+          {savedVenues.length > 0 ? (
+            <div className="flex items-center gap-1.5 overflow-x-auto mct-no-scrollbar pb-0.5">
+              {savedVenues.map((v) => {
+                const isSelected =
+                  activeVenueId === v.id ||
+                  (Math.abs(parsedLat - v.gps_lat) < 0.00001 &&
+                    Math.abs(parsedLng - v.gps_lng) < 0.00001);
+                return (
+                  <div
+                    key={v.id}
+                    className={`inline-flex items-center rounded-lg border shrink-0 overflow-hidden ${
+                      isSelected ? 'mct-bg-primary-soft mct-border-primary' : 'mct-inset'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSelectVenue(v)}
+                      className="px-2.5 py-1.5 text-left flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span
+                        className={`text-[11px] font-semibold whitespace-nowrap ${
+                          isSelected ? 'mct-text-primary' : 'text-slate-200'
+                        }`}
+                      >
+                        {v.name}
+                      </span>
+                      <span className="text-[9.5px] font-mono text-slate-400">
+                        {formatDistance(v.geofence_radius_m)}
+                      </span>
+                    </button>
+                    {onDeleteVenue && (
+                      <button
+                        type="button"
+                        title={`Remove saved location ${v.name}`}
+                        onClick={() => {
+                          if (window.confirm(`Remove saved location "${v.name}"?`)) {
+                            void onDeleteVenue(v.id);
+                          }
+                        }}
+                        className="pr-2 pl-0.5 py-1.5 text-slate-500 hover:text-rose-400 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-[10px] text-slate-400">
+              Lock or drag a pin to your hall, then tap <strong>Save This Location</strong> to reuse it in 1 tap.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Live Multi-Sample Accuracy Readout */}
       {(locking || liveFix) && (
@@ -238,7 +425,7 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
       )}
 
       {/* Proactive Desktop Hint */}
-      {!liveFix && !locking && isDesktop && (
+      {!liveFix && !locking && isDesktop && savedVenues.length === 0 && (
         <div className="rounded-xl px-2.5 py-2 text-[10.5px] mct-surface text-slate-400 flex items-start gap-2 leading-snug">
           <AlertTriangle className="w-3.5 h-3.5 mct-text-primary shrink-0 mt-0.5" />
           <span>
@@ -256,14 +443,23 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
         </div>
       )}
 
-      {/* Live Interactive Drag-to-Pin Map */}
+      {/* Lazy-Loaded Interactive Drag-to-Pin Map */}
       {showMap && hasValidCoords && (
-        <InteractiveMapPicker
-          lat={parsedLat}
-          lng={parsedLng}
-          radiusM={numericRadiusM}
-          onChangeCoords={handleMapCoordsChange}
-        />
+        <Suspense
+          fallback={
+            <div className="h-56 sm:h-64 rounded-xl mct-surface flex items-center justify-center gap-2 text-xs text-slate-400">
+              <Loader2 className="w-4 h-4 animate-spin mct-text-primary" />
+              Loading interactive map...
+            </div>
+          }
+        >
+          <InteractiveMapPicker
+            lat={parsedLat}
+            lng={parsedLng}
+            radiusM={numericRadiusM}
+            onChangeCoords={handleMapCoordsChange}
+          />
+        </Suspense>
       )}
 
       {/* Raw Lat / Lng Inputs */}
@@ -275,6 +471,7 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
             onChange={(e) => {
               onChangeLat(e.target.value);
               setLiveFix(null);
+              setActiveVenueId(null);
             }}
             placeholder="6.310600"
             inputMode="decimal"
@@ -288,6 +485,7 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
             onChange={(e) => {
               onChangeLng(e.target.value);
               setLiveFix(null);
+              setActiveVenueId(null);
             }}
             placeholder="7.537800"
             inputMode="decimal"
@@ -296,9 +494,7 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
         </div>
       </div>
 
-      {pinNote && (
-        <p className="text-[10px] mct-text-primary px-0.5">{pinNote}</p>
-      )}
+      {pinNote && <p className="text-[10px] mct-text-primary px-0.5">{pinNote}</p>}
 
       {/* Radius Spread Controls — Meters OR Kilometers (up to 100 km!) */}
       <div className="pt-2 border-t border-white/10 space-y-2.5">

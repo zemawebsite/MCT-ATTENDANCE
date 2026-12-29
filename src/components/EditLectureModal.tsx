@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Check, Edit3, Loader2, X } from 'lucide-react';
 import { clampRadiusMeters } from '../lib/geo';
-import type { Lecture } from '../types';
+import type { Lecture, SavedVenue } from '../types';
 import { GeofenceControlCard } from './GeofenceControlCard';
 
 interface EditLectureModalProps {
   lecture: Lecture;
+  savedVenues?: SavedVenue[];
   onClose: () => void;
   onSave: (
     lectureId: string,
@@ -22,13 +23,23 @@ interface EditLectureModalProps {
       geofence_radius_m: number;
     }
   ) => Promise<boolean>;
+  onSaveVenue?: (venue: {
+    name: string;
+    gps_lat: number;
+    gps_lng: number;
+    geofence_radius_m: number;
+  }) => Promise<boolean>;
+  onDeleteVenue?: (venueId: string) => Promise<void>;
   onCaptureFeedback?: (msg: string, isWarning?: boolean) => void;
 }
 
 export const EditLectureModal: React.FC<EditLectureModalProps> = ({
   lecture,
+  savedVenues = [],
   onClose,
   onSave,
+  onSaveVenue,
+  onDeleteVenue,
   onCaptureFeedback,
 }) => {
   const [courseCode, setCourseCode] = useState(lecture.course_code);
@@ -181,9 +192,14 @@ export const EditLectureModal: React.FC<EditLectureModalProps> = ({
             gpsLat={gpsLat}
             gpsLng={gpsLng}
             radiusM={radiusM}
+            venueName={venueName}
+            savedVenues={savedVenues}
             onChangeLat={setGpsLat}
             onChangeLng={setGpsLng}
             onChangeRadius={setRadiusM}
+            onChangeVenueName={setVenueName}
+            onSaveVenue={onSaveVenue}
+            onDeleteVenue={onDeleteVenue}
             onCaptureFeedback={onCaptureFeedback}
           />
 

@@ -1,10 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
 import { MandatoryInstallGate } from './components/MandatoryInstallGate';
 import { SplashReveal } from './components/MorphingWaveHeader';
-import { StaffDashboard } from './components/StaffDashboard';
-import { StudentDashboard } from './components/StudentDashboard';
 import { StudentLockdownScreen } from './components/StudentLockdownScreen';
+
+const StudentDashboard = lazy(() =>
+  import('./components/StudentDashboard').then((m) => ({ default: m.StudentDashboard }))
+);
+const StaffDashboard = lazy(() =>
+  import('./components/StaffDashboard').then((m) => ({ default: m.StaffDashboard }))
+);
 import {
   EMPTY_APP_STATE,
   fetchPortalLockdownStatus,
@@ -229,24 +234,40 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
               }}
             />
           ) : portal === 'student' ? (
-            <StudentDashboard
-              user={currentUser}
-              state={state}
-              isOnline={isOnline}
-              offlineQueue={offlineQueue}
-              onRefresh={refreshSession}
-              onQueueOffline={handleQueueOffline}
-              onSyncOffline={() => void syncOfflineCheckIns()}
-              onLogout={handleLogout}
-            />
+            <Suspense
+              fallback={
+                <div className="min-h-screen flex items-center justify-center text-xs text-slate-400">
+                  Loading Student Portal...
+                </div>
+              }
+            >
+              <StudentDashboard
+                user={currentUser}
+                state={state}
+                isOnline={isOnline}
+                offlineQueue={offlineQueue}
+                onRefresh={refreshSession}
+                onQueueOffline={handleQueueOffline}
+                onSyncOffline={() => void syncOfflineCheckIns()}
+                onLogout={handleLogout}
+              />
+            </Suspense>
           ) : (
-            <StaffDashboard
-              portal={portal}
-              user={currentUser}
-              state={state}
-              onRefresh={refreshSession}
-              onLogout={handleLogout}
-            />
+            <Suspense
+              fallback={
+                <div className="min-h-screen flex items-center justify-center text-xs text-slate-400">
+                  Loading Dashboard...
+                </div>
+              }
+            >
+              <StaffDashboard
+                portal={portal}
+                user={currentUser}
+                state={state}
+                onRefresh={refreshSession}
+                onLogout={handleLogout}
+              />
+            </Suspense>
           )}
         </div>
       )}

@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   BookOpen,
+  Calculator,
   Calendar,
   CheckCircle2,
   Clock,
@@ -39,6 +40,7 @@ import {
   isStudentNotificationsSetupDone,
   sendStudentNotification,
 } from '../lib/sound';
+import { subscribeDeviceToWebPush } from '../lib/push';
 import {
   completeApprovedPasswordChange,
   submitAttendanceCheckIn,
@@ -54,7 +56,13 @@ import type {
 import { usePortalTheme } from '../lib/theme';
 import { LiquidCapsuleNav } from './LiquidCapsuleNav';
 import { LiquidThemeToggle } from './LiquidThemeToggle';
-import { StudentPaymentsPanel } from './StudentPaymentsPanel';
+
+const StudentAnalyticsPanel = lazy(() =>
+  import('./StudentAnalyticsPanel').then((m) => ({ default: m.StudentAnalyticsPanel }))
+);
+const StudentPaymentsPanel = lazy(() =>
+  import('./StudentPaymentsPanel').then((m) => ({ default: m.StudentPaymentsPanel }))
+);
 
 interface StudentDashboardProps {
   user: UserProfile;
@@ -106,6 +114,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   onLogout,
 }) => {
   const [tab, setTab] = useState<StudentTab>('home');
+  const [historySubTab, setHistorySubTab] = useState<'records' | 'score'>('records');
   const [today, setToday] = useState<string>(() => todayIso());
   const { theme: portalTheme, changeTheme } = usePortalTheme('student');
 
@@ -321,12 +330,22 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   const handleEnableStudentAlerts = async () => {
     await enableStudentNotifications();
+    const pushRes = await subscribeDeviceToWebPush('student');
     setNotifyDone(true);
     setPaymentToast({
-      title: 'Notifications Enabled',
-      body: 'You will be alerted with item names and amounts whenever new payments or textbooks are posted.',
+      title: pushRes.ok ? 'Lock-Screen Alerts Active' : 'In-App Alerts Enabled',
+      body: pushRes.ok
+        ? 'You will receive pop-up notifications with the MCT tick icon even when your phone is locked.'
+        : pushRes.error || 'Alerts are enabled while the app is open.',
     });
   };
+
+  // Auto-sync Web Push subscription silently if student already granted notification permission
+  useEffect(() => {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      void subscribeDeviceToWebPush('student');
+    }
+  }, []);
 
   const firstName = user.full_name.split(' ')[1] || user.full_name.split(' ')[0];
 
@@ -934,66 +953,113 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
         {/* PAYMENTS & TEXTBOOKS TAB (Independent from attendance check-in) */}
         {tab === 'payments' && (
-          <StudentPaymentsPanel
-            user={user}
-            items={state.paymentItems || []}
-            submissions={state.paymentSubmissions || []}
-            onRefresh={onRefresh}
-          />
+          <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Loading Payments...</div>}>
+            <StudentPaymentsPanel
+              user={user}
+              items={state.paymentItems || []}
+              submissions={state.paymentSubmissions || []}
+              onRefresh={onRefresh}
+            />
+          </Suspense>
         )}
 
-        {/* HISTORY TAB */}
+        {/* HISTORY TAB (with sub-tabs: Records | Calculate My Attendance Score) */}
         {tab === 'history' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <h2 className="text-base font-semibold text-white">My Attendance History</h2>
-              {myAttendance.length > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <h2 className="text-base font-semibold text-white">Attendance History &amp; Score</h2>
+
+              {/* Segmented Sub-Tab Switch inside History (keeps floating capsule at 5 icons!) */}
+              <div className="grid grid-cols-2 sm:inline-flex rounded-xl p-1 mct-surface gap-1">
                 <button
                   type="button"
-                  onClick={() =>
-                    exportStudentAttendanceTranscriptPdf(user, state.lectures, myAttendance)
-                  }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
+                  onClick={() => setHistorySubTab('records')}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-[11px] font-semibold ${
+                    historySubTab === 'records' ? 'mct-btn-primary' : 'text-slate-400 hover:text-white cursor-pointer'
+                  }`}
                 >
-                  <FileText className="w-3.5 h-3.5" />
-                  Download Attendance PDF
+                  <History className="w-3.5 h-3.5" />
+                  Records ({myAttendance.length})
                 </button>
-              )}
-            </div>
-            {myAttendance.length === 0 ? (
-              <div className="rounded-2xl mct-surface p-8 text-center text-sm text-slate-400">
-                You haven't checked into any lectures yet.
+                <button
+                  type="button"
+                  onClick={() => setHistorySubTab('score')}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-[11px] font-semibold ${
+                    historySubTab === 'score' ? 'mct-btn-primary' : 'text-slate-400 hover:text-white cursor-pointer'
+                  }`}
+                >
+                  <Calculator className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Calculate My Score</span>
+                </button>
               </div>
+            </div>
+
+            {historySubTab === 'score' ? (
+              <Suspense
+                fallback={
+                  <div className="py-12 text-center text-xs text-slate-400">
+                    Calculating attendance analytics...
+                  </div>
+                }
+              >
+                <StudentAnalyticsPanel
+                  user={user}
+                  lectures={state.lectures}
+                  myAttendance={myAttendance}
+                />
+              </Suspense>
             ) : (
-              <div className="space-y-2.5">
-                {myAttendance.map((rec) => {
-                  const lec = state.lectures.find((l) => l.id === rec.lecture_id);
-                  return (
-                    <div
-                      key={rec.id}
-                      className="rounded-xl mct-surface p-4 flex items-center justify-between gap-3"
+              <div className="space-y-3">
+                {myAttendance.length > 0 && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportStudentAttendanceTranscriptPdf(user, state.lectures, myAttendance)
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl mct-btn-primary text-xs font-semibold"
                     >
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold mct-text-primary">
-                            {lec?.course_code || 'LECTURE'}
-                          </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded mct-badge-muted capitalize">
-                            {rec.mode.replace('_', ' ')}
-                          </span>
+                      <FileText className="w-3.5 h-3.5" />
+                      Download Attendance PDF
+                    </button>
+                  </div>
+                )}
+                {myAttendance.length === 0 ? (
+                  <div className="rounded-2xl mct-surface p-8 text-center text-sm text-slate-400">
+                    You haven't checked into any lectures yet.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {myAttendance.map((rec) => {
+                      const lec = state.lectures.find((l) => l.id === rec.lecture_id);
+                      return (
+                        <div
+                          key={rec.id}
+                          className="rounded-xl mct-surface p-4 flex items-center justify-between gap-3"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-xs font-bold mct-text-primary">
+                                {lec?.course_code || 'LECTURE'}
+                              </span>
+                              <span className="text-[11px] px-2 py-0.5 rounded mct-badge-muted capitalize">
+                                {rec.mode.replace('_', ' ')}
+                              </span>
+                            </div>
+                            <div className="text-sm font-medium text-white">
+                              {lec?.course_title || 'Recorded Session'}
+                            </div>
+                            <div className="text-xs text-slate-400">
+                              {new Date(rec.checked_in_at).toLocaleString()}
+                              {rec.distance_m != null ? ` • ${rec.distance_m}m from hall` : ''}
+                            </div>
+                          </div>
+                          <CheckCircle2 className="w-5 h-5 mct-text-primary shrink-0" />
                         </div>
-                        <div className="text-sm font-medium text-white">
-                          {lec?.course_title || 'Recorded Session'}
-                        </div>
-                        <div className="text-xs text-slate-400">
-                          {new Date(rec.checked_in_at).toLocaleString()}
-                          {rec.distance_m != null ? ` • ${rec.distance_m}m from hall` : ''}
-                        </div>
-                      </div>
-                      <CheckCircle2 className="w-5 h-5 mct-text-primary shrink-0" />
-                    </div>
-                  );
-                })}
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>

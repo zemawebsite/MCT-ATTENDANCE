@@ -1,6 +1,7 @@
 import { getDeviceFingerprint } from './fingerprint';
 import type {
   AttendanceRecord,
+  BackupLogItem,
   ChangeRequestType,
   Lecture,
   OfflinePendingCheckIn,
@@ -8,6 +9,7 @@ import type {
   PaymentSubmission,
   PortalLockdownStatus,
   ProfileChangeRequest,
+  SavedVenue,
   SecurityEvent,
   SystemSettings,
   TrashItem,
@@ -28,6 +30,8 @@ export interface AppState {
   paymentItems: PaymentItem[];
   paymentSubmissions: PaymentSubmission[];
   trash?: TrashItem[];
+  savedVenues?: SavedVenue[];
+  backupLogs?: BackupLogItem[];
   settings: SystemSettings;
 }
 
@@ -348,6 +352,38 @@ export async function completeApprovedPasswordChange(
     { method: 'POST', body: JSON.stringify({ newPassword }) },
     'student'
   );
+}
+
+export async function fetchVapidPublicKey(): Promise<{ ok: boolean; publicKey?: string }> {
+  return apiFetch('/api/push/public-key', { method: 'GET' });
+}
+
+export async function subscribePushServer(
+  portal: PortalKind,
+  payload: { endpoint: string; keys: { p256dh: string; auth: string }; user_agent?: string }
+): Promise<{ ok: boolean; error?: string }> {
+  return apiFetch(
+    '/api/push/subscribe',
+    { method: 'POST', body: JSON.stringify(payload) },
+    portal
+  );
+}
+
+export async function unsubscribePushServer(
+  portal: PortalKind,
+  endpoint: string
+): Promise<{ ok: boolean }> {
+  return apiFetch(
+    '/api/push/unsubscribe',
+    { method: 'POST', body: JSON.stringify({ endpoint }) },
+    portal
+  );
+}
+
+export async function sendTestPushRequest(
+  portal: PortalKind
+): Promise<{ ok: boolean; sent?: number; total?: number; error?: string }> {
+  return apiFetch('/api/push/test', { method: 'POST' }, portal);
 }
 
 export async function staffActionRequest(
