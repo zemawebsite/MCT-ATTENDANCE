@@ -14,8 +14,9 @@ export const MCT_DEFAULT_COORDS = {
 export const ESUT_DEFAULT_COORDS = MCT_DEFAULT_COORDS;
 
 export const GEOFENCE_MIN_RADIUS_M = 15;
-export const GEOFENCE_MAX_RADIUS_M = 2000;
+export const GEOFENCE_MAX_RADIUS_M = 100000; // 100 km max
 export const GEOFENCE_PRESETS_M = [30, 50, 75, 100, 150, 250, 500] as const;
+export const GEOFENCE_PRESETS_KM = [1, 2, 5, 10, 25, 50, 100] as const;
 export const MAX_INDOOR_GRACE_M = 40;
 export const INDOOR_GRACE_FACTOR = 0.65;
 
@@ -92,7 +93,8 @@ export function formatDistance(meters: number): string {
   if (!Number.isFinite(meters)) return '—';
   const rounded = Math.max(0, Math.round(meters));
   if (rounded < 1000) return `${rounded}m`;
-  return `${(rounded / 1000).toFixed(rounded >= 10000 ? 1 : 2)}km`;
+  const km = rounded / 1000;
+  return `${km >= 10 ? km.toFixed(1).replace(/\.0$/, '') : km.toFixed(2).replace(/\.?0+$/, '')}km`;
 }
 
 export function buildGoogleMapsUrl(lat: number, lng: number): string {

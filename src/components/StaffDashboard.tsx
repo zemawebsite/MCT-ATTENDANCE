@@ -406,10 +406,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           geofence_radius_m: clampRadiusMeters(radiusM, state.settings.default_radius_m),
         },
       },
-      `Scheduled ${code} for ${lectureDate} (${clampRadiusMeters(
-        radiusM,
-        state.settings.default_radius_m
-      )}m zone).`
+      `Scheduled ${code} for ${lectureDate} (${formatDistance(
+        clampRadiusMeters(radiusM, state.settings.default_radius_m)
+      )} zone).`
     );
     if (res?.id) setSelectedLectureId(String(res.id));
     setCourseCode('');
@@ -438,7 +437,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         lecture_id: lectureId,
         lecture: updates,
       },
-      `Updated ${updates.course_code} (${updates.geofence_radius_m}m geofence live!).`
+      `Updated ${updates.course_code} (${formatDistance(updates.geofence_radius_m)} geofence live!).`
     );
     return Boolean(res?.ok);
   };
@@ -1292,7 +1291,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           <p className="text-xs text-slate-400 break-words flex items-center gap-x-2 gap-y-1 flex-wrap">
                             <span>
                               {lec.venue_name} • GPS: {lec.gps_lat.toFixed(4)}, {lec.gps_lng.toFixed(4)}{' '}
-                              (<strong className="mct-text-primary">{lec.geofence_radius_m}m</strong>)
+                              (<strong className="mct-text-primary">{formatDistance(lec.geofence_radius_m)}</strong>)
                             </span>
                             <a
                               href={buildGoogleMapsUrl(lec.gps_lat, lec.gps_lng)}

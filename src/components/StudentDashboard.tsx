@@ -1187,7 +1187,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   {activeModalLecture.course_title}
                 </h3>
                 <p className="text-xs text-slate-400">
-                  {activeModalLecture.venue_name} • {activeModalLecture.geofence_radius_m}m zone
+                  {activeModalLecture.venue_name} • {formatDistance(activeModalLecture.geofence_radius_m)} zone
                 </p>
               </div>
               <button
