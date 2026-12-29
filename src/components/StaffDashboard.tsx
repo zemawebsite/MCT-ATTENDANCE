@@ -69,7 +69,10 @@ import {
   markPortalInstalled,
 } from '../lib/pwa';
 import type { Lecture, UserProfile, WhitelistStudent } from '../types';
+import { AdminAccountsPanel } from './AdminAccountsPanel';
+import { AdminAuditLogPanel } from './AdminAuditLogPanel';
 import { AdminLockdownPanel } from './AdminLockdownPanel';
+import { AdminTrashPanel } from './AdminTrashPanel';
 import { StaffPaymentsPanel } from './StaffPaymentsPanel';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -85,7 +88,16 @@ interface StaffDashboardProps {
   onLogout: () => void;
 }
 
-type StaffTab = 'schedule' | 'attendance' | 'payments' | 'whitelist' | 'requests' | 'admin';
+type StaffTab =
+  | 'schedule'
+  | 'attendance'
+  | 'payments'
+  | 'whitelist'
+  | 'requests'
+  | 'accounts'
+  | 'audit'
+  | 'admin'
+  | 'trash';
 
 function todayIso(): string {
   const d = new Date();
@@ -398,9 +410,16 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
   const handleDeleteLecture = async (lectureId: string) => {
     if (!isSuperAdmin) return;
+    if (
+      !window.confirm(
+        'Move this lecture and its attendance records to Trash? You can restore it later from the Trash tab.'
+      )
+    ) {
+      return;
+    }
     await runAction(
       { action: 'delete_lecture', lecture_id: lectureId },
-      'Lecture and its attendance records deleted.',
+      'Lecture moved to Trash.',
       'alert'
     );
   };
@@ -525,7 +544,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     if (!isSuperAdmin || targetUser.id === user.id) return;
     await runAction(
       { action: 'delete_user', user_id: targetUser.id },
-      `Deleted account for ${targetUser.full_name}.`,
+      `Moved ${targetUser.full_name}'s account to Trash.`,
       'alert'
     );
   };
@@ -670,6 +689,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const pendingPayCount = (state.paymentSubmissions || []).filter(
     (s) => s.status === 'pending' || s.status === 'under_review'
   ).length;
+  const studentAccountsCount = state.users.filter((u) => u.role === 'student').length;
+  const trashCount = (state.trash || []).length;
 
   return (
     <div className="min-h-screen mct-canvas text-slate-100 pb-12">
@@ -865,7 +886,28 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               { id: 'whitelist', label: `Whitelist (${state.whitelist.length})`, icon: Users },
               { id: 'requests', label: `Requests & Devices (${pendingReqCount})`, icon: Smartphone },
               ...(isSuperAdmin
-                ? [{ id: 'admin' as const, label: 'Super Admin Control', icon: Settings }]
+                ? [
+                    {
+                      id: 'accounts' as const,
+                      label: `Accounts (${studentAccountsCount})`,
+                      icon: UserCheck,
+                    },
+                    {
+                      id: 'audit' as const,
+                      label: `Audit Log (${state.securityEvents.length})`,
+                      icon: ShieldAlert,
+                    },
+                    {
+                      id: 'admin' as const,
+                      label: 'System Control',
+                      icon: Settings,
+                    },
+                    {
+                      id: 'trash' as const,
+                      label: `Trash (${trashCount})`,
+                      icon: Trash2,
+                    },
+                  ]
                 : []),
             ] as const
           ).map(({ id, label, icon: Icon }) => (
@@ -2065,7 +2107,25 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           </div>
         )}
 
-        {/* TAB 5: SUPER ADMIN GOVERNANCE & SYSTEM SETTINGS */}
+        {/* TAB 5: ACCOUNTS (DEDICATED — NO ROLE OVERRIDE) */}
+        {tab === 'accounts' && isSuperAdmin && (
+          <AdminAccountsPanel
+            currentUserId={user.id}
+            users={state.users}
+            onUnbindDevice={(u) => void handleUnbindDevice(u)}
+            onDeleteAccount={(u) => void handleDeleteUserAccount(u)}
+          />
+        )}
+
+        {/* TAB 6: AUDIT LOG (DEDICATED — 50 PER PAGE + DELETE TO TRASH) */}
+        {tab === 'audit' && isSuperAdmin && (
+          <AdminAuditLogPanel
+            events={state.securityEvents}
+            runAction={runAction}
+          />
+        )}
+
+        {/* TAB 7: SYSTEM CONTROL (LOCKDOWN & GEOFENCE SETTINGS) */}
         {tab === 'admin' && isSuperAdmin && (
           <div className="space-y-5">
             {/* Student Portal Lockdown & Maintenance Shutdown Command Center */}
@@ -2076,180 +2136,78 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               runAction={runAction}
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {/* All Accounts & Role Management */}
-              <div className="rounded-2xl mct-surface p-5 space-y-3">
-                <h2 className="text-sm font-bold text-white">
-                  All Accounts & Role Override ({state.users.length})
-                </h2>
-                <div className="space-y-2.5 max-h-96 overflow-y-auto">
-                  {state.users.map((u) => (
-                    <div
-                      key={u.id}
-                      className="p-3 rounded-xl mct-inset flex items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-semibold text-white truncate">{u.full_name}</div>
-                        <div className="text-[11px] text-slate-400 truncate">
-                          {u.email} • <span className="uppercase mct-text-primary font-semibold">{u.role}</span>
-                        </div>
-                        <div className="text-[10px] text-slate-500 truncate mt-0.5">
-                          {u.role === 'super_admin'
-                            ? 'Multi-Device Enabled (Admin Only)'
-                            : u.device_fingerprint
-                            ? `Locked to: ${u.device_label || 'Bound Phone'} (DEV-${u.device_fingerprint.slice(0, 8).toUpperCase()})`
-                            : 'Unbound (locks on next sign-in)'}
-                        </div>
-                      </div>
-                      {u.id !== user.id && (
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {u.role !== 'super_admin' && u.device_fingerprint && (
-                            <button
-                              onClick={() => handleUnbindDevice(u)}
-                              title="Reset Bound Phone"
-                              className="p-1.5 rounded mct-btn-tinted"
-                            >
-                              <Unlock className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          <select
-                            value={u.role}
-                            onChange={(e) =>
-                              void runAction(
-                                {
-                                  action: 'update_role',
-                                  user_id: u.id,
-                                  role: e.target.value,
-                                },
-                                `Updated role for ${u.full_name} to ${e.target.value}.`
-                              )
-                            }
-                            className="px-2 py-1 rounded mct-input text-[11px]"
-                          >
-                            <option value="student">Student</option>
-                            <option value="cr">Course Rep</option>
-                            <option value="super_admin">Super Admin</option>
-                          </select>
-                          <button
-                            onClick={() => handleDeleteUserAccount(u)}
-                            title="Delete Account"
-                            className="p-1.5 rounded mct-btn-danger"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+            {/* System Settings */}
+            <form
+              onSubmit={handleSaveSettings}
+              className="rounded-2xl mct-surface p-5 space-y-3.5 max-w-2xl"
+            >
+              <h2 className="text-sm font-bold text-white">
+                MCT Geofence &amp; Anti-Proxy Settings
+              </h2>
+              <div className="space-y-1">
+                <label className="text-[11px] text-slate-400">Default Lecture Venue</label>
+                <input
+                  value={defaultVenue}
+                  onChange={(e) => setDefaultVenue(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl mct-input text-xs"
+                />
               </div>
-
-              {/* System Settings */}
-              <form
-                onSubmit={handleSaveSettings}
-                className="rounded-2xl mct-surface p-5 space-y-3.5"
-              >
-                <h2 className="text-sm font-bold text-white">
-                  MCT Geofence & Anti-Proxy Settings
-                </h2>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-slate-400">Default Lecture Venue</label>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="text-[11px] text-slate-400">Default Lat</label>
                   <input
-                    value={defaultVenue}
-                    onChange={(e) => setDefaultVenue(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl mct-input text-xs"
-                  />
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="text-[11px] text-slate-400">Default Lat</label>
-                    <input
-                      value={defaultLat}
-                      onChange={(e) => setDefaultLat(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-slate-400">Default Lng</label>
-                    <input
-                      value={defaultLng}
-                      onChange={(e) => setDefaultLng(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-slate-400">Radius (m)</label>
-                    <input
-                      type="number"
-                      value={defaultRadius}
-                      onChange={(e) => setDefaultRadius(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-slate-400">
-                    Anti-Proxy Lockout Duration (Hours)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={48}
-                    value={lockoutHours}
-                    onChange={(e) => setLockoutHours(e.target.value)}
+                    value={defaultLat}
+                    onChange={(e) => setDefaultLat(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
                   />
                 </div>
-                <button
-                  type="submit"
-                  className="px-4 py-2.5 rounded-xl mct-btn-primary text-xs font-semibold"
-                >
-                  Save System Settings
-                </button>
-              </form>
-            </div>
-
-            {/* Security Events Audit Log */}
-            <div className="rounded-2xl mct-surface p-5 space-y-3">
-              <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-rose-400" />
-                Anti-Proxy Security Audit Log ({state.securityEvents.length})
-              </h2>
-              {state.securityEvents.length === 0 ? (
-                <p className="text-xs text-slate-500">No anti-proxy violations recorded.</p>
-              ) : (
-                <div className="space-y-2">
-                  {state.securityEvents.map((ev) => {
-                    const isInfoEvent = [
-                      'device_authenticated',
-                      'portal_unlocked',
-                      'portal_auto_unlocked',
-                    ].includes(ev.event_type);
-                    return (
-                      <div
-                        key={ev.id}
-                        className="p-3 rounded-xl mct-inset text-xs flex items-start justify-between gap-2"
-                      >
-                        <div>
-                          <span
-                            className={`font-mono uppercase text-[10px] font-semibold ${
-                              isInfoEvent ? 'mct-text-primary' : 'text-rose-400'
-                            }`}
-                          >
-                            {ev.event_type.replace(/_/g, ' ')}
-                          </span>
-                          <p className="text-slate-200 mt-0.5">{ev.details}</p>
-                        </div>
-                        <span className="text-[10px] text-slate-500 shrink-0">
-                          {new Date(ev.created_at).toLocaleString()}
-                        </span>
-                      </div>
-                    );
-                  })}
+                <div>
+                  <label className="text-[11px] text-slate-400">Default Lng</label>
+                  <input
+                    value={defaultLng}
+                    onChange={(e) => setDefaultLng(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
+                  />
                 </div>
-              )}
-            </div>
+                <div>
+                  <label className="text-[11px] text-slate-400">Radius (m)</label>
+                  <input
+                    type="number"
+                    value={defaultRadius}
+                    onChange={(e) => setDefaultRadius(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] text-slate-400">
+                  Anti-Proxy Lockout Duration (Hours)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={48}
+                  value={lockoutHours}
+                  onChange={(e) => setLockoutHours(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl mct-input text-xs font-mono"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-4 py-2.5 rounded-xl mct-btn-primary text-xs font-semibold"
+              >
+                Save System Settings
+              </button>
+            </form>
           </div>
+        )}
+
+        {/* TAB 8 (ALWAYS LAST): TRASH BIN — RESTORE OR PERMANENTLY DELETE */}
+        {tab === 'trash' && isSuperAdmin && (
+          <AdminTrashPanel
+            items={state.trash || []}
+            runAction={runAction}
+          />
         )}
       </div>
     </div>

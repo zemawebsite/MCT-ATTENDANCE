@@ -192,3 +192,20 @@ export interface PortalLockdownStatus {
   student_lockdown_until: string | null;
   student_lockdown_started_at: string | null;
 }
+
+export type TrashEntityType =
+  | 'account'
+  | 'lecture'
+  | 'attendance'
+  | 'payment_item'
+  | 'audit_log';
+
+export interface TrashItem {
+  id: string;
+  entity_type: TrashEntityType;
+  entity_id: string;
+  title: string;
+  subtitle?: string | null;
+  deleted_by?: string | null;
+  deleted_at: string;
+}

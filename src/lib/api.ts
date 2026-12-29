@@ -10,6 +10,7 @@ import type {
   ProfileChangeRequest,
   SecurityEvent,
   SystemSettings,
+  TrashItem,
   UserProfile,
   UserRole,
   WhitelistStudent,
@@ -26,6 +27,7 @@ export interface AppState {
   securityEvents: SecurityEvent[];
   paymentItems: PaymentItem[];
   paymentSubmissions: PaymentSubmission[];
+  trash?: TrashItem[];
   settings: SystemSettings;
 }
 
