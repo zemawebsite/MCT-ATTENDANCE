@@ -39,6 +39,7 @@ import {
   type SystemSoundType,
 } from '../lib/sound';
 import { usePortalTheme } from '../lib/theme';
+import { getPresenceStatus } from '../lib/presence';
 import {
   exportCourseStorageCsv,
   exportDailyCombinedAttendanceCsv,
@@ -139,6 +140,14 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     }
     return 'schedule';
   });
+  const [showPresenceModal, setShowPresenceModal] = useState(false);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+
+  // Tick every 15s so "Xm ago" and the 5-minute online count stay live continuously
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(Date.now()), 15000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Automatically snap Sub-Admin to their first permitted tab if permissions change live
   useEffect(() => {
@@ -728,6 +737,27 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const studentAccountsCount = state.users.filter((u) => u.role === 'student').length;
   const trashCount = (state.trash || []).length;
 
+  const studentPresenceList = useMemo(() => {
+    return state.users
+      .filter((u) => u.role === 'student')
+      .map((u) => ({
+        user: u,
+        presence: getPresenceStatus(u.last_seen_at, nowTick),
+        seenMs: u.last_seen_at ? Date.parse(u.last_seen_at) || 0 : 0,
+      }))
+      .sort((a, b) => {
+        if (a.presence.isOnline !== b.presence.isOnline) {
+          return a.presence.isOnline ? -1 : 1;
+        }
+        return b.seenMs - a.seenMs;
+      });
+  }, [state.users, nowTick]);
+
+  const onlineStudents = useMemo(
+    () => studentPresenceList.filter((item) => item.presence.isOnline),
+    [studentPresenceList]
+  );
+
   return (
     <div className="min-h-screen overflow-x-hidden mct-canvas text-slate-100 pb-12">
       {/* Clean Responsive Header (Zero overflow on mobile) */}
@@ -871,8 +901,37 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           </div>
         )}
 
-        {/* Top Metrics (compact 2x2 on mobile so content sits above the fold) */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+        {/* Top Metrics (with clickable Live Online Students counter — 5m window) */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setShowPresenceModal(true)}
+            className="col-span-2 md:col-span-1 text-left rounded-2xl mct-surface-hero p-3 sm:p-4 min-w-0 cursor-pointer hover:brightness-105 transition"
+            title="Tap to see online students and last seen times"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] sm:text-xs font-semibold mct-text-primary truncate flex items-center gap-1.5">
+                <span
+                  className="w-2 h-2 rounded-full animate-pulse shrink-0"
+                  style={{ backgroundColor: 'var(--mct-primary-text)' }}
+                />
+                Online Now
+              </span>
+              <span className="text-[10px] font-mono mct-badge-primary px-1.5 py-0.5 rounded-full shrink-0">
+                5m
+              </span>
+            </div>
+            <div className="text-xl sm:text-2xl font-bold text-white mt-0.5 sm:mt-1 flex items-baseline gap-2">
+              <span>{onlineStudents.length}</span>
+              <span className="text-[11px] font-normal text-slate-400 md:hidden">
+                of {studentAccountsCount} • Tap for last seen
+              </span>
+            </div>
+            <div className="hidden md:block text-[11px] text-slate-400 mt-0.5">
+              Tap to view last seen
+            </div>
+          </button>
+
           <div className="rounded-2xl mct-surface p-3 sm:p-4 min-w-0">
             <div className="text-[11px] sm:text-xs text-slate-400 truncate">Whitelist</div>
             <div className="text-xl sm:text-2xl font-bold text-white mt-0.5 sm:mt-1">{state.whitelist.length}</div>
@@ -2152,6 +2211,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             isPrimarySuperAdmin={isPrimarySuperAdmin}
             isCourseRep={!isSuperAdmin}
             users={state.users}
+            nowTick={nowTick}
             onUnbindDevice={(u) => void handleUnbindDevice(u)}
             onDeleteAccount={(u) => void handleDeleteUserAccount(u)}
             runAction={runAction}
@@ -2251,6 +2311,76 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           />
         )}
       </div>
+
+      {/* Live Online Students & Last Seen Modal (5-Minute Real-Time Window) */}
+      {showPresenceModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-4">
+          <div className="w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl mct-surface p-4 sm:p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full animate-pulse shrink-0"
+                    style={{ backgroundColor: 'var(--mct-primary-text)' }}
+                  />
+                  Live Student Activity ({onlineStudents.length} Online)
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Tracks students active within the last 5 minutes and shows exact last-seen times.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPresenceModal(false)}
+                className="p-1.5 rounded-lg mct-btn-ghost shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {studentPresenceList.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-500">
+                No registered student accounts yet.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {studentPresenceList.map(({ user: stu, presence }) => (
+                  <div
+                    key={stu.id}
+                    className={`p-3 rounded-xl border flex items-center justify-between gap-3 text-xs ${
+                      presence.isOnline ? 'mct-bg-primary-soft mct-border-primary' : 'mct-inset'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-white truncate">{stu.full_name}</div>
+                      <div className="text-[11px] font-mono text-slate-400 truncate">
+                        {stu.reg_no || stu.email}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
+                        presence.isOnline ? 'mct-badge-primary' : 'mct-badge-muted'
+                      }`}
+                    >
+                      {presence.isOnline && (
+                        <span
+                          className="w-1.5 h-1.5 rounded-full animate-pulse"
+                          style={{ backgroundColor: 'var(--mct-primary-text)' }}
+                        />
+                      )}
+                      {presence.isOnline
+                        ? presence.label === 'Active now'
+                          ? 'Online now'
+                          : `Online • ${presence.label}`
+                        : `Last seen ${presence.label}`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

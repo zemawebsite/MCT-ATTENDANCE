@@ -41,6 +41,7 @@ export interface UserProfile {
   bound_ip?: string | null;
   locked_until: string | null;
   lock_reason?: string | null;
+  last_seen_at?: string | null;
   created_at: string;
 }
 

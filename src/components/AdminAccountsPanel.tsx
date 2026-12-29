@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { isUserLockedOut } from '../lib/api';
+import { getPresenceStatus } from '../lib/presence';
 import type { SystemSoundType } from '../lib/sound';
 import type { AdminTabKey, UserProfile } from '../types';
 
@@ -52,6 +53,7 @@ interface AdminAccountsPanelProps {
   isPrimarySuperAdmin: boolean;
   isCourseRep?: boolean;
   users: UserProfile[];
+  nowTick?: number;
   onUnbindDevice: (target: UserProfile) => void;
   onDeleteAccount: (target: UserProfile) => void;
   runAction: (
@@ -68,11 +70,13 @@ export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
   isPrimarySuperAdmin,
   isCourseRep = false,
   users,
+  nowTick,
   onUnbindDevice,
   onDeleteAccount,
   runAction,
 }) => {
   const [roleTab, setRoleTab] = useState<'student' | 'cr' | 'sub_admin' | 'all'>('student');
+  const [onlyOnline, setOnlyOnline] = useState(false);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
@@ -100,6 +104,15 @@ export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
     [users]
   );
 
+  const effectiveNow = nowTick ?? Date.now();
+
+  const onlineStudentsCount = useMemo(
+    () =>
+      studentAccounts.filter((u) => getPresenceStatus(u.last_seen_at, effectiveNow).isOnline)
+        .length,
+    [studentAccounts, effectiveNow]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return users.filter((u) => {
@@ -107,6 +120,7 @@ export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
       if (roleTab === 'student' && u.role !== 'student') return false;
       if (roleTab === 'cr' && u.role !== 'cr') return false;
       if (roleTab === 'sub_admin' && !(u.role === 'super_admin' && u.is_sub_admin)) return false;
+      if (onlyOnline && !getPresenceStatus(u.last_seen_at, effectiveNow).isOnline) return false;
       if (!q) return true;
       return (
         u.full_name.toLowerCase().includes(q) ||
@@ -115,12 +129,12 @@ export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
         (u.device_label || '').toLowerCase().includes(q)
       );
     });
-  }, [users, roleTab, search, isCourseRep]);
+  }, [users, roleTab, search, isCourseRep, onlyOnline, effectiveNow]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   useEffect(() => {
     setPage(1);
-  }, [roleTab, search]);
+  }, [roleTab, search, onlyOnline]);
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
@@ -305,8 +319,23 @@ export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
             </div>
           )}
 
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1 lg:w-64">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setOnlyOnline((v) => !v)}
+              className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold shrink-0 ${
+                onlyOnline ? 'mct-btn-primary' : 'mct-btn-tinted'
+              }`}
+              title="Filter to accounts active in the last 5 minutes"
+            >
+              <span
+                className="w-2 h-2 rounded-full animate-pulse"
+                style={{ backgroundColor: onlyOnline ? '#ffffff' : 'var(--mct-primary-text)' }}
+              />
+              Online ({onlineStudentsCount})
+            </button>
+
+            <div className="relative flex-1 min-w-[160px] lg:w-64">
               <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 value={search}
@@ -340,6 +369,7 @@ export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
           <div className="space-y-2.5">
             {pageItems.map((u) => {
               const lock = isUserLockedOut(u);
+              const presence = getPresenceStatus(u.last_seen_at, effectiveNow);
               const isSelf = u.id === currentUserId;
               const isSub = u.role === 'super_admin' && Boolean(u.is_sub_admin);
               const isPrimaryRow = u.role === 'super_admin' && !u.is_sub_admin;
@@ -365,6 +395,23 @@ export const AdminAccountsPanel: React.FC<AdminAccountsPanelProps> = ({
                           : u.role === 'cr'
                           ? 'COURSE REP'
                           : 'STUDENT'}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          presence.isOnline ? 'mct-badge-primary' : 'mct-badge-muted'
+                        }`}
+                      >
+                        {presence.isOnline && (
+                          <span
+                            className="w-1.5 h-1.5 rounded-full animate-pulse"
+                            style={{ backgroundColor: 'var(--mct-primary-text)' }}
+                          />
+                        )}
+                        {presence.isOnline
+                          ? presence.label === 'Active now'
+                            ? 'Online now'
+                            : `Online • ${presence.label}`
+                          : `Last seen ${presence.label}`}
                       </span>
                       {lock.locked && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold mct-badge-danger">
