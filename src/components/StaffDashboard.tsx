@@ -12,7 +12,6 @@ import {
   Crosshair,
   Download,
   Edit3,
-  ExternalLink,
   FileSpreadsheet,
   FileText,
   FolderOpen,
@@ -58,7 +57,6 @@ import {
 } from '../lib/pdf';
 import { normalizeRegNo } from '../lib/fingerprint';
 import {
-  buildGoogleMapsUrl,
   capturePrecisionPosition,
   clampRadiusMeters,
   formatDistance,
@@ -406,7 +404,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           geofence_radius_m: clampRadiusMeters(radiusM, state.settings.default_radius_m),
         },
       },
-      `Scheduled ${code} for ${lectureDate} (${formatDistance(
+      `New course ${code} scheduled for ${lectureDate} (${formatDistance(
         clampRadiusMeters(radiusM, state.settings.default_radius_m)
       )} zone).`
     );
@@ -437,7 +435,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         lecture_id: lectureId,
         lecture: updates,
       },
-      `Updated ${updates.course_code} (${formatDistance(updates.geofence_radius_m)} geofence live!).`
+      `Saved course schedule for ${updates.course_code} (${formatDistance(updates.geofence_radius_m)} zone live!).`
     );
     return Boolean(res?.ok);
   };
@@ -1121,7 +1119,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             >
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <CalendarPlus className="w-4 h-4 mct-text-primary" />
-                Schedule New Lecture
+                Schedule New Course
               </h2>
 
               <div className="grid grid-cols-2 gap-2.5">
@@ -1202,7 +1200,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 type="submit"
                 className="w-full py-2.5 rounded-xl mct-btn-primary text-xs font-semibold"
               >
-                Add Lecture to Schedule
+                Schedule New Course
               </button>
             </form>
 
@@ -1210,7 +1208,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             <div className="lg:col-span-7 space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h2 className="text-sm font-bold text-white">
-                  Scheduled Lectures &amp; Live Window ({liveLectures.length})
+                  Scheduled Courses &amp; Live Window ({liveLectures.length})
                 </h2>
                 {pastLectures.length > 0 && (
                   <button
@@ -1232,14 +1230,14 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   <h3 className="text-sm font-bold text-white">
                     {pastLectures.length > 0
                       ? 'Schedule & Live is clean and uncluttered'
-                      : 'No lectures scheduled yet'}
+                      : 'No courses scheduled yet'}
                   </h3>
                   <p className="text-xs text-slate-400 max-w-sm mx-auto">
                     {pastLectures.length > 0
                       ? `${pastLectures.length} older ${
-                          pastLectures.length === 1 ? 'class has' : 'classes have'
+                          pastLectures.length === 1 ? 'course has' : 'courses have'
                         } moved to Past Courses automatically after 15 hours (and remain in Export dropdowns).`
-                      : 'Create your first lecture using the form on the left to open live attendance.'}
+                      : 'Create your first course using the form on the left to open live attendance.'}
                   </p>
                   {pastLectures.length > 0 && (
                     <button
@@ -1288,21 +1286,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           <h3 className="text-sm font-semibold text-white break-words">
                             {lec.course_title}
                           </h3>
-                          <p className="text-xs text-slate-400 break-words flex items-center gap-x-2 gap-y-1 flex-wrap">
-                            <span>
-                              {lec.venue_name} • GPS: {lec.gps_lat.toFixed(4)}, {lec.gps_lng.toFixed(4)}{' '}
-                              (<strong className="mct-text-primary">{formatDistance(lec.geofence_radius_m)}</strong>)
-                            </span>
-                            <a
-                              href={buildGoogleMapsUrl(lec.gps_lat, lec.gps_lng)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-0.5 text-[11px] mct-text-primary hover:underline"
-                              title="Verify saved pin on Google Maps"
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              Map
-                            </a>
+                          <p className="text-xs text-slate-400 break-words">
+                            {lec.venue_name} • GPS: {lec.gps_lat.toFixed(4)}, {lec.gps_lng.toFixed(4)}{' '}
+                            (<strong className="mct-text-primary">{formatDistance(lec.geofence_radius_m)}</strong>)
                           </p>
                         </div>
 
@@ -1319,8 +1305,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => setEditingLecture(lec)}
-                            title="Edit Lecture, Venue GPS & Radius"
-                            aria-label="Edit Lecture and Geofence"
+                            title="Edit Course Schedule, Venue GPS & Radius"
+                            aria-label="Edit Course Schedule and Geofence"
                             className="p-2.5 sm:p-2 rounded-xl mct-btn-tinted shrink-0"
                           >
                             <Edit3 className="w-4 h-4" />

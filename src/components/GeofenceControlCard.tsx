@@ -5,15 +5,12 @@ import {
   ChevronDown,
   ChevronUp,
   Crosshair,
-  ExternalLink,
-  Link2,
   Loader2,
   Map as MapIcon,
   MapPin,
   Radio,
 } from 'lucide-react';
 import {
-  buildGoogleMapsUrl,
   capturePrecisionPosition,
   clampRadiusMeters,
   formatDistance,
@@ -23,7 +20,6 @@ import {
   GEOFENCE_PRESETS_M,
   gpsQualityLabel,
   isLikelyDesktopDevice,
-  parseCoordsInput,
   type GeoFix,
 } from '../lib/geo';
 import { InteractiveMapPicker } from './InteractiveMapPicker';
@@ -66,8 +62,7 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
   const [locking, setLocking] = useState(false);
   const [liveFix, setLiveFix] = useState<GeoFix | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
-  const [pasteValue, setPasteValue] = useState('');
-  const [pasteNote, setPasteNote] = useState<string | null>(null);
+  const [pinNote, setPinNote] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -119,7 +114,7 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
     abortRef.current = ctrl;
     setLocking(true);
     setGpsError(null);
-    setPasteNote(null);
+    setPinNote(null);
 
     try {
       const fix = await capturePrecisionPosition({
@@ -152,32 +147,12 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
     }
   };
 
-  const handlePasteChange = (raw: string) => {
-    setPasteValue(raw);
-    if (!raw.trim()) {
-      setPasteNote(null);
-      return;
-    }
-    const parsed = parseCoordsInput(raw);
-    if (parsed) {
-      onChangeLat(parsed.lat.toFixed(6));
-      onChangeLng(parsed.lng.toFixed(6));
-      setLiveFix(null);
-      setGpsError(null);
-      setShowMap(true);
-      setPasteNote(`Pin moved to: ${parsed.lat.toFixed(6)}, ${parsed.lng.toFixed(6)}`);
-      onCaptureFeedback?.(`Pin updated (${parsed.lat.toFixed(5)}, ${parsed.lng.toFixed(5)})`);
-    } else {
-      setPasteNote('Paste "6.3106, 7.5378" or a Google Maps link with @lat,lng');
-    }
-  };
-
   const handleMapCoordsChange = (nextLat: number, nextLng: number) => {
     onChangeLat(nextLat.toFixed(6));
     onChangeLng(nextLng.toFixed(6));
     setLiveFix(null);
     setGpsError(null);
-    setPasteNote(`Pinned exact spot on map: ${nextLat.toFixed(6)}, ${nextLng.toFixed(6)}`);
+    setPinNote(`Pinned exact spot on map: ${nextLat.toFixed(6)}, ${nextLng.toFixed(6)}`);
   };
 
   return (
@@ -196,22 +171,9 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg mct-btn-ghost text-[10.5px] font-semibold"
           >
             <MapIcon className="w-3 h-3" />
-            {showMap ? 'Hide' : 'Map'}
+            {showMap ? 'Hide Map' : 'Show Map'}
             {showMap ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
           </button>
-
-          {hasValidCoords && (
-            <a
-              href={buildGoogleMapsUrl(parsedLat, parsedLng)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg mct-btn-ghost text-[10.5px] font-medium"
-              title="Open pin in Google Maps"
-            >
-              <ExternalLink className="w-3 h-3" />
-              GMap
-            </a>
-          )}
 
           <button
             type="button"
@@ -263,7 +225,7 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
                 {(liveFix.quality === 'coarse' || liveFix.accuracy > 150) && (
                   <div className="mt-0.5 opacity-95">
                     This PC/network has no GPS chip, so the browser guessed loosely.{' '}
-                    <strong>Search &amp; drag the pin below to your exact building</strong> — or tap{' '}
+                    <strong>Drag the pin below to your exact building</strong> — or tap{' '}
                     <strong>Lock My GPS</strong> on a phone!
                   </div>
                 )}
@@ -280,8 +242,8 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
         <div className="rounded-xl px-2.5 py-2 text-[10.5px] mct-surface text-slate-400 flex items-start gap-2 leading-snug">
           <AlertTriangle className="w-3.5 h-3.5 mct-text-primary shrink-0 mt-0.5" />
           <span>
-            <strong className="text-slate-200">On a PC/laptop?</strong> Search your location or{' '}
-            <strong>drag the pin directly onto your exact spot</strong> on the map below (phones
+            <strong className="text-slate-200">On a PC/laptop?</strong>{' '}
+            <strong>Drag the pin directly onto your exact spot</strong> on the map below (phones
             with GPS chips lock automatically).
           </span>
         </div>
@@ -334,21 +296,9 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
         </div>
       </div>
 
-      {/* Paste Google Maps Link / Coords */}
-      <div className="space-y-1">
-        <div className="relative">
-          <Link2 className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            value={pasteValue}
-            onChange={(e) => handlePasteChange(e.target.value)}
-            placeholder='Paste Google Maps link or "lat, lng"'
-            className="w-full min-w-0 pl-8 pr-2.5 py-1.5 rounded-lg mct-input text-[11px]"
-          />
-        </div>
-        {pasteNote && (
-          <p className="text-[10px] mct-text-primary px-0.5">{pasteNote}</p>
-        )}
-      </div>
+      {pinNote && (
+        <p className="text-[10px] mct-text-primary px-0.5">{pinNote}</p>
+      )}
 
       {/* Radius Spread Controls — Meters OR Kilometers (up to 100 km!) */}
       <div className="pt-2 border-t border-white/10 space-y-2.5">

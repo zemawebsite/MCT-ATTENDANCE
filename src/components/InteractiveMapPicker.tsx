@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Loader2, Search, X } from 'lucide-react';
 import { formatDistance } from '../lib/geo';
 
 interface InteractiveMapPickerProps {
@@ -10,13 +9,6 @@ interface InteractiveMapPickerProps {
   radiusM: number;
   onChangeCoords: (lat: number, lng: number) => void;
   heightClass?: string;
-}
-
-interface SearchResult {
-  place_id: number;
-  display_name: string;
-  lat: string;
-  lon: string;
 }
 
 function getPrimaryHex(): string {
@@ -52,11 +44,6 @@ export const InteractiveMapPicker: React.FC<InteractiveMapPickerProps> = ({
   const lastRadiusRef = useRef<number>(radiusM);
   const onChangeRef = useRef(onChangeCoords);
   onChangeRef.current = onChangeCoords;
-
-  const [query, setQuery] = useState('');
-  const [searching, setSearching] = useState(false);
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [searchError, setSearchError] = useState<string | null>(null);
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -123,7 +110,6 @@ export const InteractiveMapPicker: React.FC<InteractiveMapPickerProps> = ({
     circleRef.current = circle;
     lastCenterRef.current = `${lat},${lng}`;
 
-    // Ensure proper tile sizing inside modals/animated containers
     const resizeTimer = window.setTimeout(() => {
       map.invalidateSize();
     }, 180);
@@ -137,7 +123,7 @@ export const InteractiveMapPicker: React.FC<InteractiveMapPickerProps> = ({
     };
   }, []);
 
-  // Sync external lat/lng changes (GPS lock, paste, place search)
+  // Sync external lat/lng changes (GPS lock or coordinate edit)
   useEffect(() => {
     const map = mapRef.current;
     const marker = markerRef.current;
@@ -181,115 +167,12 @@ export const InteractiveMapPicker: React.FC<InteractiveMapPickerProps> = ({
     }
   }, [radiusM]);
 
-  const handleSearch = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const q = query.trim();
-    if (!q) return;
-    setSearching(true);
-    setSearchError(null);
-    setResults([]);
-    try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`,
-        { headers: { Accept: 'application/json' } }
-      );
-      if (!res.ok) throw new Error('Place search unavailable right now.');
-      const data = (await res.json()) as SearchResult[];
-      if (!data || data.length === 0) {
-        setSearchError('No matching place found. Try a broader town or landmark name.');
-      } else {
-        setResults(data);
-      }
-    } catch {
-      setSearchError('Could not search places right now. You can still pan & tap the map.');
-    } finally {
-      setSearching(false);
-    }
-  };
-
-  const handlePickResult = (item: SearchResult) => {
-    const nextLat = Number(parseFloat(item.lat).toFixed(6));
-    const nextLng = Number(parseFloat(item.lon).toFixed(6));
-    if (!Number.isFinite(nextLat) || !Number.isFinite(nextLng)) return;
-    lastCenterRef.current = '';
-    onChangeCoords(nextLat, nextLng);
-    setResults([]);
-    setQuery(item.display_name.split(',').slice(0, 2).join(', '));
-    mapRef.current?.setView([nextLat, nextLng], Math.max(15, zoomForRadius(radiusM)), {
-      animate: true,
-    });
-  };
-
   return (
-    <div className="space-y-2">
-      {/* Place Search Bar */}
-      <div className="relative">
-        <div className="flex gap-1.5">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  void handleSearch();
-                }
-              }}
-              placeholder="Search street, town, campus, or landmark..."
-              className="w-full min-w-0 pl-8 pr-7 py-1.5 rounded-lg mct-input text-[11px]"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setResults([]);
-                  setSearchError(null);
-                }}
-                aria-label="Clear place search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
-          <button
-            type="button"
-            disabled={searching || !query.trim()}
-            onClick={() => void handleSearch()}
-            className="px-2.5 py-1.5 rounded-lg mct-btn-tinted text-[11px] font-semibold shrink-0 inline-flex items-center gap-1"
-          >
-            {searching ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Find'}
-          </button>
-        </div>
-
-        {searchError && (
-          <p className="text-[10px] text-rose-400 mt-1 px-0.5">{searchError}</p>
-        )}
-
-        {results.length > 0 && (
-          <div className="absolute left-0 right-0 top-full mt-1 z-[500] rounded-xl mct-surface shadow-2xl overflow-hidden divide-y divide-white/5 max-h-48 overflow-y-auto">
-            {results.map((r) => (
-              <button
-                key={r.place_id}
-                type="button"
-                onClick={() => handlePickResult(r)}
-                className="w-full text-left px-3 py-2 text-[11px] text-slate-200 hover:bg-white/[0.06] cursor-pointer leading-snug"
-              >
-                {r.display_name}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Interactive Map Container */}
-      <div className="relative rounded-xl overflow-hidden border mct-border-primary isolate z-0">
-        <div ref={containerRef} className={`w-full ${heightClass} mct-leaflet-container`} />
-        <div className="pointer-events-none absolute bottom-2 left-2 z-[400] px-2.5 py-1 rounded-lg mct-surface text-[10px] font-semibold text-white shadow-lg">
-          Tap or drag pin • Spread: <span className="mct-text-primary font-mono">{formatDistance(radiusM)}</span>
-        </div>
+    <div className="relative rounded-xl overflow-hidden border mct-border-primary isolate z-0">
+      <div ref={containerRef} className={`w-full ${heightClass} mct-leaflet-container`} />
+      <div className="pointer-events-none absolute bottom-2 left-2 z-[400] px-2.5 py-1 rounded-lg mct-surface text-[10px] font-semibold text-white shadow-lg">
+        Tap or drag pin • Spread:{' '}
+        <span className="mct-text-primary font-mono">{formatDistance(radiusM)}</span>
       </div>
     </div>
   );

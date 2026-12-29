@@ -84,10 +84,10 @@ export const EditLectureModal: React.FC<EditLectureModalProps> = ({
           <div className="min-w-0">
             <h3 className="text-base font-bold text-white flex items-center gap-2">
               <Edit3 className="w-4 h-4 mct-text-primary shrink-0" />
-              Edit Lecture &amp; Geofence
+              Edit Course Schedule &amp; Geofence
             </h3>
             <p className="text-xs text-slate-400 mt-0.5 truncate">
-              Update {lecture.course_code} details, pin, or meter range live — applies immediately to all students.
+              Modify {lecture.course_code} course details, venue pin, or coverage radius — applies immediately to all students.
             </p>
           </div>
           <button
@@ -208,7 +208,7 @@ export const EditLectureModal: React.FC<EditLectureModalProps> = ({
               ) : (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  Save Changes
+                  Save Course Schedule
                 </>
               )}
             </button>
