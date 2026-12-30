@@ -19,7 +19,9 @@ function getPrimaryHex(): string {
 }
 
 function zoomForRadius(radiusM: number): number {
-  if (radiusM <= 120) return 17;
+  if (radiusM <= 25) return 19;
+  if (radiusM <= 65) return 18;
+  if (radiusM <= 160) return 17;
   if (radiusM <= 350) return 16;
   if (radiusM <= 800) return 15;
   if (radiusM <= 2000) return 14;
@@ -70,11 +72,11 @@ export const InteractiveMapPicker: React.FC<InteractiveMapPickerProps> = ({
     });
 
     const circle = L.circle([lat, lng], {
-      radius: Math.max(15, radiusM),
+      radius: Math.max(5, radiusM),
       color: primaryColor,
       weight: 2,
       fillColor: primaryColor,
-      fillOpacity: 0.16,
+      fillOpacity: 0.18,
     }).addTo(map);
 
     const marker = L.marker([lat, lng], {
@@ -133,25 +135,27 @@ export const InteractiveMapPicker: React.FC<InteractiveMapPickerProps> = ({
     const primaryColor = getPrimaryHex();
     circle.setStyle({ color: primaryColor, fillColor: primaryColor });
 
-    const key = `${Number(lat.toFixed(6))},${Number(lng.toFixed(6))}`;
-    marker.setLatLng([lat, lng]);
-    circle.setLatLng([lat, lng]);
+    const fLat = Number(lat.toFixed(6));
+    const fLng = Number(lng.toFixed(6));
+    const key = `${fLat},${fLng}`;
+    marker.setLatLng([fLat, fLng]);
+    circle.setLatLng([fLat, fLng]);
 
     if (key !== lastCenterRef.current) {
       lastCenterRef.current = key;
-      map.setView([lat, lng], Math.max(map.getZoom(), zoomForRadius(radiusM)), {
+      map.setView([fLat, fLng], Math.max(map.getZoom(), zoomForRadius(radiusM)), {
         animate: true,
       });
     }
   }, [lat, lng]);
 
-  // Sync live radius updates & auto-zoom out if circle overflows viewport
+  // Sync live radius updates & auto-zoom cleanly to show exact coverage ring
   useEffect(() => {
     const map = mapRef.current;
     const circle = circleRef.current;
     if (!map || !circle) return;
 
-    const safeR = Math.max(15, radiusM);
+    const safeR = Math.max(5, radiusM);
     circle.setRadius(safeR);
 
     if (Math.abs(safeR - lastRadiusRef.current) >= 1) {
@@ -159,7 +163,7 @@ export const InteractiveMapPicker: React.FC<InteractiveMapPickerProps> = ({
       try {
         const bounds = circle.getBounds();
         if (bounds.isValid()) {
-          map.fitBounds(bounds, { padding: [24, 24], maxZoom: 18, animate: true });
+          map.fitBounds(bounds, { padding: [28, 28], maxZoom: 19, animate: true });
         }
       } catch {
         map.setZoom(zoomForRadius(safeR));

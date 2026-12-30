@@ -115,16 +115,17 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
     }
   }, [portal, checkStudentLockdown]);
 
-  // Initial hydration + live 8s polling (both signed-in session AND logged-out student lockdown checks!)
+  // Live 3.5s polling so radius/GPS edits & active courses sync across ALL devices with zero refresh
   useEffect(() => {
     void refreshSession();
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (getAuthToken(portal)) {
         void refreshSession();
       } else if (portal === 'student') {
         void checkStudentLockdown();
       }
-    }, 8000);
+    }, 3500);
 
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {

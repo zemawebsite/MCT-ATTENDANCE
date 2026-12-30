@@ -13,12 +13,12 @@ export const MCT_DEFAULT_COORDS = {
 // Kept as alias for any existing references
 export const ESUT_DEFAULT_COORDS = MCT_DEFAULT_COORDS;
 
-export const GEOFENCE_MIN_RADIUS_M = 15;
+export const GEOFENCE_MIN_RADIUS_M = 5;
 export const GEOFENCE_MAX_RADIUS_M = 100000; // 100 km max
-export const GEOFENCE_PRESETS_M = [30, 50, 75, 100, 150, 250, 500] as const;
+export const GEOFENCE_PRESETS_M = [10, 20, 30, 40, 50, 75, 100] as const;
 export const GEOFENCE_PRESETS_KM = [1, 2, 5, 10, 25, 50, 100] as const;
-export const MAX_INDOOR_GRACE_M = 40;
-export const INDOOR_GRACE_FACTOR = 0.65;
+export const MAX_INDOOR_GRACE_M = 30;
+export const INDOOR_GRACE_FACTOR = 0.45;
 
 export type GpsQuality = 'satellite' | 'good' | 'fair' | 'coarse';
 
@@ -84,8 +84,13 @@ export function clampRadiusMeters(value: unknown, fallback = 75): number {
   return Math.max(GEOFENCE_MIN_RADIUS_M, Math.min(GEOFENCE_MAX_RADIUS_M, Math.round(num)));
 }
 
-export function computeIndoorGraceMeters(accuracyM: number): number {
+export function computeIndoorGraceMeters(accuracyM: number, radiusM = 75): number {
   if (!Number.isFinite(accuracyM) || accuracyM <= 0) return 0;
+  const safeR = clampRadiusMeters(radiusM, 75);
+  if (safeR <= 50) {
+    // Tight rooms (10m–50m): keep drift buffer proportional so 10m doesn't balloon into 50m!
+    return Math.round(Math.min(accuracyM * 0.3, Math.max(8, Math.round(safeR * 0.45))));
+  }
   return Math.round(Math.min(accuracyM * INDOOR_GRACE_FACTOR, MAX_INDOOR_GRACE_M));
 }
 
@@ -433,7 +438,7 @@ export function evaluateGeofence(
   const safeRadius = clampRadiusMeters(radiusM, 75);
   const safeAccuracy = Number.isFinite(accuracyM) && accuracyM > 0 ? Math.round(accuracyM) : 0;
   const distanceM = calculateDistanceMeters(studentLat, studentLng, targetLat, targetLng);
-  const indoorGraceM = computeIndoorGraceMeters(safeAccuracy);
+  const indoorGraceM = computeIndoorGraceMeters(safeAccuracy, safeRadius);
   const effectiveRadiusM = safeRadius + indoorGraceM;
   const withinFence = distanceM <= effectiveRadiusM;
   const quality = classifyGpsQuality(safeAccuracy);

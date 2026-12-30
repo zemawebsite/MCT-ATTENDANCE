@@ -30,6 +30,7 @@ interface EditLectureModalProps {
     geofence_radius_m: number;
   }) => Promise<boolean>;
   onDeleteVenue?: (venueId: string) => Promise<void>;
+  onInstantRadiusUpdate?: (lectureId: string, meters: number) => Promise<void>;
   onCaptureFeedback?: (msg: string, isWarning?: boolean) => void;
 }
 
@@ -40,6 +41,7 @@ export const EditLectureModal: React.FC<EditLectureModalProps> = ({
   onSave,
   onSaveVenue,
   onDeleteVenue,
+  onInstantRadiusUpdate,
   onCaptureFeedback,
 }) => {
   const [courseCode, setCourseCode] = useState(lecture.course_code);
@@ -200,6 +202,11 @@ export const EditLectureModal: React.FC<EditLectureModalProps> = ({
             onChangeVenueName={setVenueName}
             onSaveVenue={onSaveVenue}
             onDeleteVenue={onDeleteVenue}
+            onInstantRadiusCommit={
+              onInstantRadiusUpdate
+                ? (meters) => onInstantRadiusUpdate(lecture.id, meters)
+                : undefined
+            }
             onCaptureFeedback={onCaptureFeedback}
           />
 

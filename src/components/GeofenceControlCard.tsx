@@ -18,6 +18,7 @@ import {
 import {
   capturePrecisionPosition,
   clampRadiusMeters,
+  computeIndoorGraceMeters,
   formatDistance,
   GEOFENCE_MAX_RADIUS_M,
   GEOFENCE_MIN_RADIUS_M,
@@ -50,14 +51,16 @@ interface GeofenceControlCardProps {
     geofence_radius_m: number;
   }) => Promise<boolean>;
   onDeleteVenue?: (venueId: string) => Promise<void>;
+  onInstantRadiusCommit?: (meters: number) => Promise<void>;
   onCaptureFeedback?: (msg: string, isWarning?: boolean) => void;
   compact?: boolean;
 }
 
 function describeRadiusScale(radius: number): string {
-  if (radius <= 40) return 'Tight room / small lab';
-  if (radius <= 85) return 'Standard lecture hall';
-  if (radius <= 140) return 'Large hall / twin rooms';
+  if (radius <= 15) return 'Exact desk / front row';
+  if (radius <= 30) return 'Single small classroom';
+  if (radius <= 50) return 'Standard lecture hall';
+  if (radius <= 100) return 'Large hall / twin rooms';
   if (radius <= 280) return 'Building block / courtyard';
   if (radius <= 750) return 'Faculty complex';
   if (radius <= 2500) return 'Campus-wide zone';
@@ -77,11 +80,16 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
   onChangeVenueName,
   onSaveVenue,
   onDeleteVenue,
+  onInstantRadiusCommit,
   onCaptureFeedback,
   compact = false,
 }) => {
-  const initialMeters = clampRadiusMeters(radiusM, 75);
+  const initialMeters = clampRadiusMeters(radiusM, 50);
   const [unit, setUnit] = useState<'m' | 'km'>(() => (initialMeters >= 1000 ? 'km' : 'm'));
+  const [draftRadius, setDraftRadius] = useState<string>(() =>
+    initialMeters >= 1000 ? String(Number((initialMeters / 1000).toFixed(2))) : String(initialMeters)
+  );
+  const [isEditingInput, setIsEditingInput] = useState(false);
   const [showMap, setShowMap] = useState(true);
   const [locking, setLocking] = useState(false);
   const [liveFix, setLiveFix] = useState<GeoFix | null>(null);
@@ -110,30 +118,65 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
     parsedLng <= 180 &&
     !(parsedLat === 0 && parsedLng === 0);
 
-  const numericRadiusM = clampRadiusMeters(radiusM, 75);
-  const displayUnitValue =
-    unit === 'km'
-      ? Number((numericRadiusM / 1000).toFixed(2))
-      : numericRadiusM;
+  const numericRadiusM = clampRadiusMeters(radiusM, 50);
+  const maxIndoorGrace = computeIndoorGraceMeters(999, numericRadiusM);
   const isDesktop = isLikelyDesktopDevice();
 
-  const handleUnitChange = (next: 'm' | 'km') => {
-    setUnit(next);
-    if (next === 'km' && numericRadiusM < 500) {
-      onChangeRadius('1000');
-    } else if (next === 'm' && numericRadiusM >= 1000) {
-      onChangeRadius('100');
+  // Keep text draft synced whenever radiusM changes externally (presets, slider, saved venue)
+  useEffect(() => {
+    if (isEditingInput) return;
+    setDraftRadius(
+      unit === 'km'
+        ? String(Number((numericRadiusM / 1000).toFixed(2)))
+        : String(numericRadiusM)
+    );
+  }, [numericRadiusM, unit, isEditingInput]);
+
+  const applyMeters = (meters: number, commitLive = false) => {
+    const safe = Math.max(GEOFENCE_MIN_RADIUS_M, Math.min(GEOFENCE_MAX_RADIUS_M, Math.round(meters)));
+    onChangeRadius(String(safe));
+    if (commitLive && onInstantRadiusCommit) {
+      void onInstantRadiusCommit(safe);
     }
   };
 
-  const handleUnitInputChange = (raw: string) => {
+  const handleUnitChange = (next: 'm' | 'km') => {
+    setUnit(next);
+    setIsEditingInput(false);
+    if (next === 'km' && numericRadiusM < 500) {
+      applyMeters(1000, false);
+    } else if (next === 'm' && numericRadiusM >= 1000) {
+      applyMeters(50, false);
+    }
+  };
+
+  const handleDraftChange = (raw: string) => {
+    // Allow clearing & typing digits freely without fighting the keyboard!
+    if (unit === 'm' && raw !== '' && !/^\d+$/.test(raw)) return;
+    if (unit === 'km' && raw !== '' && !/^\d*\.?\d*$/.test(raw)) return;
+    setDraftRadius(raw);
     const val = parseFloat(raw);
-    if (!Number.isFinite(val)) {
-      onChangeRadius(raw);
+    if (Number.isFinite(val) && val > 0) {
+      const meters = unit === 'km' ? Math.round(val * 1000) : Math.round(val);
+      if (meters >= GEOFENCE_MIN_RADIUS_M && meters <= GEOFENCE_MAX_RADIUS_M) {
+        onChangeRadius(String(meters));
+      }
+    }
+  };
+
+  const commitDraftInput = (commitToServer: boolean) => {
+    setIsEditingInput(false);
+    const val = parseFloat(draftRadius);
+    if (!Number.isFinite(val) || val <= 0) {
+      setDraftRadius(
+        unit === 'km' ? String(Number((numericRadiusM / 1000).toFixed(2))) : String(numericRadiusM)
+      );
       return;
     }
     const meters = unit === 'km' ? Math.round(val * 1000) : Math.round(val);
-    onChangeRadius(String(Math.max(GEOFENCE_MIN_RADIUS_M, Math.min(GEOFENCE_MAX_RADIUS_M, meters))));
+    const safe = Math.max(GEOFENCE_MIN_RADIUS_M, Math.min(GEOFENCE_MAX_RADIUS_M, meters));
+    setDraftRadius(unit === 'km' ? String(Number((safe / 1000).toFixed(2))) : String(safe));
+    applyMeters(safe, commitToServer);
   };
 
   const handleLockGps = async () => {
@@ -527,12 +570,20 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
 
           <div className="flex items-center gap-1 shrink-0">
             <input
-              type="number"
-              min={unit === 'km' ? 0.1 : GEOFENCE_MIN_RADIUS_M}
-              max={unit === 'km' ? 100 : GEOFENCE_MAX_RADIUS_M}
-              step={unit === 'km' ? 0.5 : 5}
-              value={displayUnitValue}
-              onChange={(e) => handleUnitInputChange(e.target.value)}
+              type="text"
+              inputMode={unit === 'km' ? 'decimal' : 'numeric'}
+              value={draftRadius}
+              onFocus={() => setIsEditingInput(true)}
+              onChange={(e) => handleDraftChange(e.target.value)}
+              onBlur={() => commitDraftInput(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitDraftInput(true);
+                }
+              }}
+              placeholder={unit === 'km' ? '1' : '30'}
+              aria-label={`Coverage radius in ${unit}`}
               className="w-20 px-2 py-1 rounded-lg mct-input text-xs font-mono text-right mct-text-primary font-bold"
             />
             <span className="text-[11px] font-semibold text-slate-400">{unit}</span>
@@ -541,15 +592,27 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
 
         <input
           type="range"
-          min={unit === 'km' ? 0.5 : 20}
-          max={unit === 'km' ? 100 : 1000}
-          step={unit === 'km' ? 0.5 : 10}
+          min={unit === 'km' ? 0.5 : 10}
+          max={unit === 'km' ? 100 : 200}
+          step={unit === 'km' ? 0.5 : 5}
           value={
             unit === 'km'
               ? Math.min(100, Math.max(0.5, numericRadiusM / 1000))
-              : Math.min(1000, Math.max(20, numericRadiusM))
+              : Math.min(200, Math.max(10, numericRadiusM))
           }
-          onChange={(e) => handleUnitInputChange(e.target.value)}
+          onChange={(e) => {
+            const val = parseFloat(e.target.value);
+            if (!Number.isFinite(val)) return;
+            const m = unit === 'km' ? Math.round(val * 1000) : Math.round(val);
+            setIsEditingInput(false);
+            applyMeters(m, false);
+          }}
+          onMouseUp={() => {
+            if (onInstantRadiusCommit) void onInstantRadiusCommit(numericRadiusM);
+          }}
+          onTouchEnd={() => {
+            if (onInstantRadiusCommit) void onInstantRadiusCommit(numericRadiusM);
+          }}
           className="w-full h-1.5 rounded-lg cursor-pointer"
           style={{ accentColor: 'var(--mct-primary)' }}
         />
@@ -557,14 +620,14 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
         <div className="text-[10px] text-slate-400 leading-tight flex items-center justify-between gap-2 flex-wrap">
           <span>
             <strong className="text-slate-200">{describeRadiusScale(numericRadiusM)}</strong> •
-            exact circle shown on map
+            max indoor GPS buffer +{maxIndoorGrace}m
           </span>
           <span className="font-mono mct-text-primary font-semibold">
             {formatDistance(numericRadiusM)} radius
           </span>
         </div>
 
-        {/* One-Tap Presets */}
+        {/* One-Tap Presets: 10, 20, 30, 40, 50, 75, 100 (instant live save when editing!) */}
         <div className="flex items-center gap-1.5 overflow-x-auto mct-no-scrollbar pb-0.5">
           {unit === 'm'
             ? GEOFENCE_PRESETS_M.map((preset) => {
@@ -573,7 +636,10 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
                   <button
                     key={preset}
                     type="button"
-                    onClick={() => onChangeRadius(String(preset))}
+                    onClick={() => {
+                      setIsEditingInput(false);
+                      applyMeters(preset, true);
+                    }}
                     className={`px-2.5 py-1 rounded-lg text-[10.5px] font-mono font-semibold whitespace-nowrap shrink-0 ${
                       active ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-300'
                     }`}
@@ -589,7 +655,10 @@ export const GeofenceControlCard: React.FC<GeofenceControlCardProps> = ({
                   <button
                     key={km}
                     type="button"
-                    onClick={() => onChangeRadius(String(meters))}
+                    onClick={() => {
+                      setIsEditingInput(false);
+                      applyMeters(meters, true);
+                    }}
                     className={`px-2.5 py-1 rounded-lg text-[10.5px] font-mono font-semibold whitespace-nowrap shrink-0 ${
                       active ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-300'
                     }`}

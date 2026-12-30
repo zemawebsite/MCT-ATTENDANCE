@@ -93,13 +93,19 @@ async function apiFetch<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'Cache-Control': 'no-cache',
+    Pragma: 'no-cache',
     ...((options.headers as Record<string, string>) || {}),
   };
   if (portal) {
     const token = getAuthToken(portal);
     if (token) headers.Authorization = `Bearer ${token}`;
   }
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    cache: 'no-store',
+    headers,
+  });
   const data = (await res.json()) as T;
   return data;
 }
@@ -240,7 +246,7 @@ export async function fetchPortalSession(
   const token = getAuthToken(portal);
   if (!token) return { ok: false, error: 'No session' };
   const res = await apiFetch<{ ok: boolean; user?: UserProfile; state?: Partial<AppState>; error?: string }>(
-    '/api/me',
+    `/api/me?t=${Date.now()}`,
     { method: 'GET' },
     portal
   );
@@ -352,6 +358,34 @@ export async function completeApprovedPasswordChange(
     { method: 'POST', body: JSON.stringify({ newPassword }) },
     'student'
   );
+}
+
+export async function fetchLiveLectureGeofence(
+  portal: PortalKind,
+  lectureId: string
+): Promise<{
+  ok: boolean;
+  geofence?: {
+    id: string;
+    course_code: string;
+    course_title: string;
+    venue_name: string;
+    gps_lat: number;
+    gps_lng: number;
+    geofence_radius_m: number;
+    is_active: boolean;
+  };
+  server_time?: string;
+}> {
+  try {
+    return await apiFetch(
+      `/api/lectures/${encodeURIComponent(lectureId)}/geofence?t=${Date.now()}`,
+      { method: 'GET' },
+      portal
+    );
+  } catch {
+    return { ok: false };
+  }
 }
 
 export async function fetchVapidPublicKey(): Promise<{ ok: boolean; publicKey?: string }> {

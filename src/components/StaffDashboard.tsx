@@ -134,6 +134,91 @@ function todayIso(): string {
   ).padStart(2, '0')}`;
 }
 
+interface QuickRadiusBarProps {
+  lecture: Lecture;
+  onCommit: (lectureId: string, meters: number) => Promise<void>;
+}
+
+const QuickRadiusBar: React.FC<QuickRadiusBarProps> = ({ lecture, onCommit }) => {
+  const [draft, setDraft] = useState<string>(String(lecture.geofence_radius_m));
+  const [saving, setSaving] = useState(false);
+
+  // Only resync draft when the server value itself actually changes
+  useEffect(() => {
+    setDraft(String(lecture.geofence_radius_m));
+  }, [lecture.geofence_radius_m]);
+
+  const apply = async (meters: number) => {
+    const safe = Math.max(5, Math.min(100000, Math.round(meters)));
+    setSaving(true);
+    setDraft(String(safe));
+    try {
+      await onCommit(lecture.id, safe);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const num = parseInt(draft, 10);
+    if (!Number.isFinite(num) || num < 5) {
+      setDraft(String(lecture.geofence_radius_m));
+      return;
+    }
+    void apply(num);
+  };
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl mct-inset">
+      <div className="flex items-center gap-1.5 overflow-x-auto mct-no-scrollbar">
+        <span className="text-[10.5px] font-semibold text-slate-400 whitespace-nowrap mr-0.5">
+          Range:
+        </span>
+        {([10, 20, 30, 40, 50] as const).map((m) => {
+          const active = lecture.geofence_radius_m === m;
+          return (
+            <button
+              key={m}
+              type="button"
+              disabled={saving}
+              onClick={() => void apply(m)}
+              className={`px-2 py-1 rounded-lg text-[10.5px] font-mono font-bold whitespace-nowrap shrink-0 ${
+                active ? 'mct-btn-primary' : 'mct-btn-ghost text-slate-300'
+              }`}
+            >
+              {m}m
+            </button>
+          );
+        })}
+      </div>
+
+      <form onSubmit={handleSubmit} className="flex items-center gap-1.5 shrink-0">
+        <input
+          type="text"
+          inputMode="numeric"
+          value={draft}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === '' || /^\d+$/.test(v)) setDraft(v);
+          }}
+          placeholder="Meters"
+          aria-label={`Custom meters for ${lecture.course_code}`}
+          className="w-16 px-2 py-1 rounded-lg mct-input text-[11px] font-mono text-right mct-text-primary font-bold"
+        />
+        <span className="text-[10.5px] text-slate-400">m</span>
+        <button
+          type="submit"
+          disabled={saving}
+          className="px-2.5 py-1 rounded-lg mct-btn-tinted text-[10.5px] font-semibold"
+        >
+          {saving ? 'Saving...' : 'Set'}
+        </button>
+      </form>
+    </div>
+  );
+};
+
 export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   portal,
   user,
@@ -491,6 +576,15 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       'Removed saved location.',
       'alert'
     );
+  };
+
+  const handleInstantRadiusUpdate = async (lectureId: string, meters: number): Promise<void> => {
+    const lec = state.lectures.find((l) => l.id === lectureId);
+    const res = await runAction(
+      { action: 'update_lecture_radius', lecture_id: lectureId, geofence_radius_m: meters },
+      `Live range saved: ${formatDistance(meters)}${lec ? ` for ${lec.course_code}` : ''} — syncing to all devices!`
+    );
+    if (!res?.ok) return;
   };
 
   const handleToggleLecture = async (lec: Lecture) => {
@@ -1399,6 +1493,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           </button>
                         </div>
                       </div>
+
+                      {/* Instant Live Coverage Range Control (10–50m pills + custom meter box — saves straight to server!) */}
+                      <QuickRadiusBar
+                        lecture={lec}
+                        onCommit={handleInstantRadiusUpdate}
+                      />
 
                       {lec.is_active && lec.session_pin && (
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl mct-bg-primary-soft border mct-border-primary">
@@ -2587,6 +2687,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           onSave={handleSaveEditedLecture}
           onSaveVenue={handleSaveVenue}
           onDeleteVenue={handleDeleteVenue}
+          onInstantRadiusUpdate={handleInstantRadiusUpdate}
           onCaptureFeedback={(msg, isWarning) =>
             notify(msg, isWarning ? 'alert' : 'success')
           }

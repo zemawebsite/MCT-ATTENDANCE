@@ -43,6 +43,7 @@ import {
 import { subscribeDeviceToWebPush } from '../lib/push';
 import {
   completeApprovedPasswordChange,
+  fetchLiveLectureGeofence,
   submitAttendanceCheckIn,
   submitProfileRequest,
   type AppState,
@@ -150,13 +151,56 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [gpsSampling, setGpsSampling] = useState(false);
   const [liveGeoFix, setLiveGeoFix] = useState<GeoFix | null>(null);
   const [gpsRadarError, setGpsRadarError] = useState<string | null>(null);
+  const [liveRemoteGeo, setLiveRemoteGeo] = useState<{
+    id: string;
+    gps_lat: number;
+    gps_lng: number;
+    geofence_radius_m: number;
+    venue_name: string;
+    is_active: boolean;
+  } | null>(null);
   const gpsAbortRef = useRef<AbortController | null>(null);
 
-  // Always reflect live edits to lecture GPS/radius while the student check-in modal is open
+  // Poll the exact live server geofence every 2.5s while the check-in modal is open (ZERO refresh!)
+  useEffect(() => {
+    if (!selectedLecture || checkInSuccess) {
+      setLiveRemoteGeo(null);
+      return;
+    }
+    let cancelled = false;
+    const pull = async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      const res = await fetchLiveLectureGeofence('student', selectedLecture.id);
+      if (!cancelled && res.ok && res.geofence) {
+        setLiveRemoteGeo(res.geofence);
+      }
+    };
+    void pull();
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void pull();
+    }, 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [selectedLecture?.id, checkInSuccess]);
+
+  // Always reflect live edits to lecture GPS/radius instantaneously (2.5s endpoint > 3.5s state > snapshot)
   const activeModalLecture = useMemo(() => {
     if (!selectedLecture) return null;
-    return state.lectures.find((l) => l.id === selectedLecture.id) || selectedLecture;
-  }, [selectedLecture, state.lectures]);
+    const fromState = state.lectures.find((l) => l.id === selectedLecture.id) || selectedLecture;
+    if (liveRemoteGeo && liveRemoteGeo.id === fromState.id) {
+      return {
+        ...fromState,
+        gps_lat: liveRemoteGeo.gps_lat,
+        gps_lng: liveRemoteGeo.gps_lng,
+        geofence_radius_m: liveRemoteGeo.geofence_radius_m,
+        venue_name: liveRemoteGeo.venue_name,
+        is_active: liveRemoteGeo.is_active,
+      };
+    }
+    return fromState;
+  }, [selectedLecture, state.lectures, liveRemoteGeo]);
 
   const startLiveGpsLock = useCallback(async (forceFresh = false) => {
     gpsAbortRef.current?.abort();
