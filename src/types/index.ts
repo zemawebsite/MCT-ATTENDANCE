@@ -105,6 +105,10 @@ export interface OfflinePendingCheckIn {
   gps_accuracy_m: number | null;
   distance_m: number | null;
   client_captured_at: string;
+  queued_reason?: 'offline' | 'server_busy';
+  retry_count?: number;
+  next_retry_at?: number;
+  last_error?: string;
 }
 
 export type ChangeRequestType = 'email_change' | 'password_change' | 'device_unbind';

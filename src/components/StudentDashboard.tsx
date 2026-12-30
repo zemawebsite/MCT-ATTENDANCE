@@ -70,6 +70,7 @@ interface StudentDashboardProps {
   state: AppState;
   isOnline: boolean;
   offlineQueue: OfflinePendingCheckIn[];
+  syncingQueue?: boolean;
   onRefresh: () => Promise<void>;
   onQueueOffline: (item: OfflinePendingCheckIn) => void;
   onSyncOffline: () => void;
@@ -109,6 +110,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   state,
   isOnline,
   offlineQueue,
+  syncingQueue = false,
   onRefresh,
   onQueueOffline,
   onSyncOffline,
@@ -505,7 +507,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       }
 
       // If offline, cache check-in locally with cryptographic session token
-      if (!isOnline) {
+      const queueLocalCheckIn = (reason: 'offline' | 'server_busy', errMsg?: string) => {
         const queued: OfflinePendingCheckIn = {
           id: `off-${Date.now()}`,
           lecture_id: targetLecture.id,
@@ -514,7 +516,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           student_id: user.id,
           reg_no: user.reg_no || 'N/A',
           full_name: user.full_name,
-          session_token_used: targetLecture.session_token,
+          session_token_used: targetLecture.session_token!,
           session_pin_used: pinInput.trim(),
           device_fingerprint: fp.hash,
           gps_lat: lat,
@@ -522,12 +524,25 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           gps_accuracy_m: accuracy,
           distance_m: distanceM,
           client_captured_at: new Date().toISOString(),
+          queued_reason: reason,
+          retry_count: 0,
+          next_retry_at:
+            reason === 'server_busy'
+              ? Date.now() + 2000 + Math.floor(Math.random() * 2500)
+              : undefined,
+          last_error: errMsg,
         };
         onQueueOffline(queued);
         setCheckInSuccess(
-          'Network offline — your verified check-in has been cached securely and will auto-sync once your signal returns!'
+          reason === 'server_busy'
+            ? `Saved safely on your phone for ${targetLecture.course_code} — high traffic detected. Sending automatically in a few seconds!`
+            : `Network offline — your verified check-in for ${targetLecture.course_code} is saved safely and will auto-send once signal returns!`
         );
         setPinInput('');
+      };
+
+      if (!isOnline) {
+        queueLocalCheckIn('offline');
         return;
       }
 
@@ -544,6 +559,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         mode: 'online',
       });
       if (!res.ok) {
+        // Fallback ONLY triggers on transient breaks (429 / 5xx / timeout / network drop)
+        if (res.retryable) {
+          queueLocalCheckIn('server_busy', res.error);
+          return;
+        }
         setCheckInError(res.error || 'Check-in failed.');
         return;
       }
@@ -721,23 +741,34 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           </div>
         )}
 
-        {/* Offline Pending Sync Banner */}
+        {/* Fallback Hold & Auto-Send Banner (Offline OR High-Traffic Server Break) */}
         {offlineQueue.length > 0 && (
           <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl mct-surface mct-border-primary text-slate-200 text-xs">
-            <div className="flex items-center gap-2.5">
-              <CloudOff className="w-4 h-4 mct-text-primary shrink-0" />
-              <span>
-                <strong>{offlineQueue.length}</strong> offline check-in(s) cached and waiting to
-                sync.
+            <div className="flex items-center gap-2.5 min-w-0">
+              {syncingQueue ? (
+                <Loader2 className="w-4 h-4 mct-text-primary shrink-0 animate-spin" />
+              ) : (
+                <CloudOff className="w-4 h-4 mct-text-primary shrink-0" />
+              )}
+              <span className="leading-snug">
+                <strong>{offlineQueue.length}</strong> check-in
+                {offlineQueue.length === 1 ? '' : 's'} saved safely on your phone —{' '}
+                {syncingQueue
+                  ? 'sending automatically now...'
+                  : offlineQueue.some((q) => q.queued_reason === 'server_busy')
+                  ? 'high traffic fallback active, retrying automatically.'
+                  : 'will auto-send once your signal returns.'}
               </span>
             </div>
             {isOnline && (
               <button
+                type="button"
+                disabled={syncingQueue}
                 onClick={onSyncOffline}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg mct-btn-primary font-semibold text-xs shrink-0"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg mct-btn-primary font-semibold text-xs shrink-0 disabled:opacity-60"
               >
-                <RefreshCw className="w-3 h-3" />
-                Sync Now
+                <RefreshCw className={`w-3 h-3 ${syncingQueue ? 'animate-spin' : ''}`} />
+                {syncingQueue ? 'Sending...' : 'Send Now'}
               </button>
             )}
           </div>
@@ -857,7 +888,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           ) : queued ? (
                             <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl mct-badge-muted text-xs font-semibold">
                               <CloudOff className="w-4 h-4 mct-text-primary" />
-                              Queued Offline
+                              Saved • Auto-Sync
                             </span>
                           ) : lec.is_active ? (
                             <button

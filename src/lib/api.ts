@@ -265,6 +265,15 @@ export async function fetchPortalSession(
   return { ok: false, error: res.error || 'Failed to load session' };
 }
 
+export function isTransientCheckInFailure(status?: number, errorText?: string): boolean {
+  if (status === 0 || status === 408 || status === 429) return true;
+  if (typeof status === 'number' && status >= 500) return true;
+  if (errorText && /overload|busy|locked|too many resources|timeout|failed to fetch|network|non-json/i.test(errorText)) {
+    return true;
+  }
+  return false;
+}
+
 export async function submitAttendanceCheckIn(payload: {
   lecture_id: string;
   pin?: string;
@@ -276,12 +285,65 @@ export async function submitAttendanceCheckIn(payload: {
   distance_m?: number | null;
   client_captured_at?: string;
   mode?: 'online' | 'offline_synced';
-}): Promise<{ ok: boolean; id?: string; alreadyMarked?: boolean; error?: string }> {
-  return apiFetch(
-    '/api/attendance/checkin',
-    { method: 'POST', body: JSON.stringify(payload) },
-    'student'
-  );
+}): Promise<{
+  ok: boolean;
+  id?: string;
+  alreadyMarked?: boolean;
+  error?: string;
+  httpStatus?: number;
+  retryable?: boolean;
+}> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-cache',
+    Pragma: 'no-cache',
+  };
+  const token = getAuthToken('student');
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const ctrl = new AbortController();
+  const timeoutId = window.setTimeout(() => ctrl.abort(), 14000);
+  try {
+    const res = await fetch(`${API_BASE}/api/attendance/checkin`, {
+      method: 'POST',
+      cache: 'no-store',
+      headers,
+      body: JSON.stringify(payload),
+      signal: ctrl.signal,
+    });
+    let data: { ok?: boolean; id?: string; alreadyMarked?: boolean; error?: string } = {};
+    try {
+      data = (await res.json()) as typeof data;
+    } catch {
+      return {
+        ok: false,
+        httpStatus: res.status,
+        retryable: true,
+        error: 'Server returned an unreadable response while busy.',
+      };
+    }
+    const ok = Boolean(res.ok && data.ok);
+    return {
+      ok,
+      id: data.id,
+      alreadyMarked: data.alreadyMarked,
+      error: data.error,
+      httpStatus: res.status,
+      retryable: ok ? false : isTransientCheckInFailure(res.status, data.error),
+    };
+  } catch (err) {
+    const isAbort = (err as Error)?.name === 'AbortError';
+    return {
+      ok: false,
+      httpStatus: 0,
+      retryable: true,
+      error: isAbort
+        ? 'Request timed out under heavy traffic.'
+        : 'Brief network interruption while sending check-in.',
+    };
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 }
 
 export async function submitPaymentReceiptRequest(payload: {

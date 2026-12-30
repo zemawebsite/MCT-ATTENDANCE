@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
 import { MandatoryInstallGate } from './components/MandatoryInstallGate';
 import { SplashReveal } from './components/MorphingWaveHeader';
@@ -39,9 +39,11 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
   const [offlineQueue, setOfflineQueue] = useState<OfflinePendingCheckIn[]>(() =>
     loadOfflineQueue()
   );
+  const [syncingQueue, setSyncingQueue] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+  const syncingRef = useRef(false);
 
   // Apply the portal's unique signature color theme token to the root HTML element
   useEffect(() => {
@@ -141,39 +143,90 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
     };
   }, [portal, refreshSession, checkStudentLockdown]);
 
-  const syncOfflineCheckIns = useCallback(async () => {
-    const queue = loadOfflineQueue();
-    if (queue.length === 0 || portal !== 'student') return;
-    const remaining: OfflinePendingCheckIn[] = [];
-    for (const item of queue) {
+  // Fallback drain engine: only runs when items are queued due to offline or server overload!
+  const syncOfflineCheckIns = useCallback(
+    async (forceAll = false) => {
+      if (portal !== 'student' || syncingRef.current) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      const queue = loadOfflineQueue();
+      if (queue.length === 0) return;
+
+      syncingRef.current = true;
+      setSyncingQueue(true);
+      const now = Date.now();
+      const remaining: OfflinePendingCheckIn[] = [];
+      let delivered = 0;
+
       try {
-        const res = await submitAttendanceCheckIn({
-          lecture_id: item.lecture_id,
-          session_token_used: item.session_token_used,
-          device_fingerprint: item.device_fingerprint,
-          gps_lat: item.gps_lat,
-          gps_lng: item.gps_lng,
-          gps_accuracy_m: item.gps_accuracy_m,
-          distance_m: item.distance_m,
-          client_captured_at: item.client_captured_at,
-          mode: 'offline_synced',
-        });
-        if (!res.ok) remaining.push(item);
-      } catch {
-        remaining.push(item);
+        for (const item of queue) {
+          // Wait until item's staggered jitter backoff window arrives (unless user tapped Sync Now)
+          if (!forceAll && item.next_retry_at && item.next_retry_at > now) {
+            remaining.push(item);
+            continue;
+          }
+
+          const res = await submitAttendanceCheckIn({
+            lecture_id: item.lecture_id,
+            session_token_used: item.session_token_used,
+            device_fingerprint: item.device_fingerprint,
+            gps_lat: item.gps_lat,
+            gps_lng: item.gps_lng,
+            gps_accuracy_m: item.gps_accuracy_m,
+            distance_m: item.distance_m,
+            client_captured_at: item.client_captured_at,
+            mode: 'offline_synced',
+          });
+
+          if (res.ok) {
+            delivered += 1;
+            continue;
+          }
+
+          if (res.retryable || res.httpStatus === 401) {
+            const nextCount = (item.retry_count || 0) + 1;
+            // Randomized exponential backoff with jitter: ~2-4s, 5-8s, 10-15s, 20-30s, max 45s
+            const baseMs = Math.min(30000, 2000 * Math.pow(2, Math.min(nextCount - 1, 4)));
+            const jitterMs = Math.floor(Math.random() * 2500);
+            remaining.push({
+              ...item,
+              retry_count: nextCount,
+              next_retry_at: Date.now() + baseMs + jitterMs,
+              last_error: res.error || 'Waiting for server capacity',
+            });
+          } else {
+            // Definitive non-retryable rejection (e.g. session token replaced or invalid) — stop looping forever
+            delivered += 0;
+          }
+        }
+
+        saveOfflineQueue(remaining);
+        setOfflineQueue(remaining);
+        if (delivered > 0) {
+          await refreshSession();
+        }
+      } finally {
+        syncingRef.current = false;
+        setSyncingQueue(false);
       }
-    }
-    saveOfflineQueue(remaining);
-    setOfflineQueue(remaining);
-    if (remaining.length < queue.length) {
-      await refreshSession();
-    }
-  }, [portal, refreshSession]);
+    },
+    [portal, refreshSession]
+  );
+
+  // Automatic gentle background drain ONLY when the fallback queue has items waiting
+  useEffect(() => {
+    if (portal !== 'student' || offlineQueue.length === 0) return;
+    const drainTimer = window.setInterval(() => {
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        void syncOfflineCheckIns(false);
+      }
+    }, 2500);
+    return () => window.clearInterval(drainTimer);
+  }, [portal, offlineQueue.length, syncOfflineCheckIns]);
 
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      void syncOfflineCheckIns();
+      void syncOfflineCheckIns(true);
       void refreshSession();
     };
     const handleOffline = () => setIsOnline(false);
@@ -187,9 +240,15 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
   }, [syncOfflineCheckIns, refreshSession]);
 
   const handleQueueOffline = (item: OfflinePendingCheckIn) => {
-    const next = [...offlineQueue, item];
-    setOfflineQueue(next);
-    saveOfflineQueue(next);
+    setOfflineQueue((prev) => {
+      // Prevent stacking duplicate pending rows for the same student & lecture
+      if (prev.some((q) => q.lecture_id === item.lecture_id && q.student_id === item.student_id)) {
+        return prev;
+      }
+      const next = [...prev, item];
+      saveOfflineQueue(next);
+      return next;
+    });
   };
 
   const handleLogout = () => {
@@ -249,7 +308,8 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
                 offlineQueue={offlineQueue}
                 onRefresh={refreshSession}
                 onQueueOffline={handleQueueOffline}
-                onSyncOffline={() => void syncOfflineCheckIns()}
+                onSyncOffline={() => void syncOfflineCheckIns(true)}
+                syncingQueue={syncingQueue}
                 onLogout={handleLogout}
               />
             </Suspense>
