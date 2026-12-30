@@ -252,6 +252,15 @@ export const App: React.FC<AppProps> = ({ portal = 'student' }) => {
   };
 
   const handleLogout = () => {
+    try {
+      if (currentUser) {
+        localStorage.removeItem(`mct_staff_tab_${portal}_${currentUser.id}`);
+        localStorage.removeItem(`mct_student_tab_${currentUser.id}`);
+        localStorage.removeItem(`mct_student_history_subtab_${currentUser.id}`);
+      }
+    } catch {
+      // Ignore storage errors
+    }
     setAuthToken(portal, null);
     setCurrentUser(null);
     setState(EMPTY_APP_STATE);

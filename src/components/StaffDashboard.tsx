@@ -251,13 +251,46 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     return allowed.includes(permTab);
   };
 
+  const STAFF_TAB_STORAGE_KEY = `mct_staff_tab_${portal}_${user.id}`;
+  const VALID_STAFF_TABS: StaffTab[] = [
+    'schedule',
+    'past',
+    'attendance',
+    'payments',
+    'whitelist',
+    'requests',
+    'notifications',
+    'accounts',
+    'audit',
+    'admin',
+    'backup',
+    'trash',
+  ];
+
   const [tab, setTab] = useState<StaffTab>(() => {
+    try {
+      const saved = localStorage.getItem(STAFF_TAB_STORAGE_KEY) as StaffTab | null;
+      if (saved && VALID_STAFF_TABS.includes(saved) && canSeeTab(saved)) {
+        return saved;
+      }
+    } catch {
+      // Ignore storage errors
+    }
     if (user.role === 'super_admin' && user.is_sub_admin) {
       const first = (user.allowed_tabs || [])[0] as StaffTab | undefined;
       return first || 'schedule';
     }
     return 'schedule';
   });
+
+  // Persist active tab so refreshing returns user to the exact same tab
+  useEffect(() => {
+    try {
+      localStorage.setItem(STAFF_TAB_STORAGE_KEY, tab);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [STAFF_TAB_STORAGE_KEY, tab]);
   const [showPresenceModal, setShowPresenceModal] = useState(false);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
 

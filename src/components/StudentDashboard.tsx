@@ -119,8 +119,54 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   onSyncOffline,
   onLogout,
 }) => {
-  const [tab, setTab] = useState<StudentTab>('home');
-  const [historySubTab, setHistorySubTab] = useState<'records' | 'score' | 'notifications'>('records');
+  const STUDENT_TAB_KEY = `mct_student_tab_${user.id}`;
+  const STUDENT_HISTORY_SUBTAB_KEY = `mct_student_history_subtab_${user.id}`;
+  const VALID_STUDENT_TABS: StudentTab[] = ['home', 'lectures', 'payments', 'history', 'account'];
+  const VALID_HISTORY_SUBTABS: Array<'records' | 'score' | 'notifications'> = [
+    'records',
+    'score',
+    'notifications',
+  ];
+
+  const [tab, setTab] = useState<StudentTab>(() => {
+    try {
+      const saved = localStorage.getItem(STUDENT_TAB_KEY) as StudentTab | null;
+      if (saved && VALID_STUDENT_TABS.includes(saved)) return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return 'home';
+  });
+  const [historySubTab, setHistorySubTab] = useState<'records' | 'score' | 'notifications'>(() => {
+    try {
+      const saved = localStorage.getItem(STUDENT_HISTORY_SUBTAB_KEY) as
+        | 'records'
+        | 'score'
+        | 'notifications'
+        | null;
+      if (saved && VALID_HISTORY_SUBTABS.includes(saved)) return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return 'records';
+  });
+
+  // Persist active tab & History sub-tab so refreshing returns straight to where the student was
+  useEffect(() => {
+    try {
+      localStorage.setItem(STUDENT_TAB_KEY, tab);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [STUDENT_TAB_KEY, tab]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STUDENT_HISTORY_SUBTAB_KEY, historySubTab);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [STUDENT_HISTORY_SUBTAB_KEY, historySubTab]);
   const [today, setToday] = useState<string>(() => todayIso());
   const { theme: portalTheme, changeTheme } = usePortalTheme('student');
 
