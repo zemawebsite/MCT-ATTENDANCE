@@ -15,6 +15,22 @@ self.addEventListener('activate', (event) => {
 });
 
 cleanupOutdatedCaches();
+
+// Register Network-First navigation handler BEFORE precacheAndRoute so Workbox
+// never serves a stale cached index.html when online.
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.mode !== 'navigate') return;
+  event.respondWith(
+    fetch(new Request(req.url, { cache: 'no-store' }))
+      .then((res) => res)
+      .catch(async () => {
+        const cached = await caches.match(req, { ignoreSearch: true });
+        return cached || Response.error();
+      })
+  );
+});
+
 precacheAndRoute(self.__WB_MANIFEST || []);
 
 function resolvePortalDefaults(): { icon: string; badge: string; url: string; title: string } {

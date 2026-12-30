@@ -84,7 +84,21 @@ export async function registerIsolatedPortalServiceWorker(portal: PortalKind): P
       }
     }
 
-    await navigator.serviceWorker.register(swUrl, { scope: portalScope });
+    const reg = await navigator.serviceWorker.register(swUrl, {
+      scope: portalScope,
+      updateViaCache: 'none',
+    });
+
+    // Check immediately for a newer deploy whenever the app opens or wakes up
+    const checkForUpdate = () => {
+      void reg.update().catch(() => {});
+    };
+    checkForUpdate();
+    window.setInterval(checkForUpdate, 60000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkForUpdate();
+    });
+    window.addEventListener('online', checkForUpdate);
   } catch {
     // Ignore SW registration errors in private/restricted modes
   }
