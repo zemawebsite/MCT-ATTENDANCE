@@ -1,0 +1,1 @@
+import{r as t,c as e,j as r,A as o}from"./index-DcBzTesF.js";import{a as s}from"./icons-2Tcv0D6q.js";import"./reactVendor-DaePgV2s.js";import"./pdfEngine-CA5XlHHa.js";t("super_admin");e.createRoot(document.getElementById("root")).render(r.jsx(s.StrictMode,{children:r.jsx(o,{portal:"super_admin"})}));
