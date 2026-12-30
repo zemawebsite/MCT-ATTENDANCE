@@ -230,6 +230,27 @@ export interface BackupLogItem {
   created_at: string;
 }
 
+export type NotificationCategory =
+  | 'course'
+  | 'lecture'
+  | 'payment'
+  | 'attendance'
+  | 'account'
+  | 'request'
+  | 'security'
+  | 'system';
+
+export interface AppNotification {
+  id: string;
+  recipient_role: 'student' | 'staff' | 'cr' | 'super_admin' | 'all' | 'user';
+  recipient_user_id?: string | null;
+  category: NotificationCategory;
+  title: string;
+  body: string;
+  created_at: string;
+  is_read: boolean;
+}
+
 export interface PortalLockdownStatus {
   student_portal_locked: boolean;
   student_lockdown_message: string;

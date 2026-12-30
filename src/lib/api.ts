@@ -1,5 +1,6 @@
 import { getDeviceFingerprint } from './fingerprint';
 import type {
+  AppNotification,
   AttendanceRecord,
   BackupLogItem,
   ChangeRequestType,
@@ -32,6 +33,8 @@ export interface AppState {
   trash?: TrashItem[];
   savedVenues?: SavedVenue[];
   backupLogs?: BackupLogItem[];
+  notifications?: AppNotification[];
+  unreadNotificationsCount?: number;
   settings: SystemSettings;
 }
 
@@ -472,6 +475,28 @@ export async function unsubscribePushServer(
   return apiFetch(
     '/api/push/unsubscribe',
     { method: 'POST', body: JSON.stringify({ endpoint }) },
+    portal
+  );
+}
+
+export async function markNotificationsReadRequest(
+  portal: PortalKind,
+  payload: { notification_id?: string; mark_all?: boolean }
+): Promise<{ ok: boolean }> {
+  return apiFetch(
+    '/api/notifications/mark-read',
+    { method: 'POST', body: JSON.stringify(payload) },
+    portal
+  );
+}
+
+export async function deleteNotificationRequest(
+  portal: PortalKind,
+  notificationId: string
+): Promise<{ ok: boolean }> {
+  return apiFetch(
+    '/api/notifications/delete',
+    { method: 'POST', body: JSON.stringify({ notification_id: notificationId }) },
     portal
   );
 }

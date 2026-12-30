@@ -58,6 +58,9 @@ import { usePortalTheme } from '../lib/theme';
 import { LiquidCapsuleNav } from './LiquidCapsuleNav';
 import { LiquidThemeToggle } from './LiquidThemeToggle';
 
+const NotificationsPanel = lazy(() =>
+  import('./NotificationsPanel').then((m) => ({ default: m.NotificationsPanel }))
+);
 const StudentAnalyticsPanel = lazy(() =>
   import('./StudentAnalyticsPanel').then((m) => ({ default: m.StudentAnalyticsPanel }))
 );
@@ -117,7 +120,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   onLogout,
 }) => {
   const [tab, setTab] = useState<StudentTab>('home');
-  const [historySubTab, setHistorySubTab] = useState<'records' | 'score'>('records');
+  const [historySubTab, setHistorySubTab] = useState<'records' | 'score' | 'notifications'>('records');
   const [today, setToday] = useState<string>(() => todayIso());
   const { theme: portalTheme, changeTheme } = usePortalTheme('student');
 
@@ -417,6 +420,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       setPinInput('');
     }
   }, [todayLectures, selectedLecture, checkInSuccess]);
+
+  const unreadNotifCount =
+    state.unreadNotificationsCount ??
+    (state.notifications || []).filter((n) => !n.is_read).length;
 
   const myAttendance = useMemo(
     () =>
@@ -1045,31 +1052,58 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               <h2 className="text-base font-semibold text-white">Attendance History &amp; Score</h2>
 
               {/* Segmented Sub-Tab Switch inside History (keeps floating capsule at 5 icons!) */}
-              <div className="grid grid-cols-2 sm:inline-flex rounded-xl p-1 mct-surface gap-1">
+              <div className="grid grid-cols-3 sm:inline-flex rounded-xl p-1 mct-surface gap-1">
                 <button
                   type="button"
                   onClick={() => setHistorySubTab('records')}
-                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-[11px] font-semibold ${
+                  className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-[11px] font-semibold ${
                     historySubTab === 'records' ? 'mct-btn-primary' : 'text-slate-400 hover:text-white cursor-pointer'
                   }`}
                 >
-                  <History className="w-3.5 h-3.5" />
-                  Records ({myAttendance.length})
+                  <History className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Records</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setHistorySubTab('score')}
-                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-[11px] font-semibold ${
+                  className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-[11px] font-semibold ${
                     historySubTab === 'score' ? 'mct-btn-primary' : 'text-slate-400 hover:text-white cursor-pointer'
                   }`}
                 >
                   <Calculator className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Calculate My Score</span>
+                  <span className="truncate">Score</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHistorySubTab('notifications')}
+                  className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-[11px] font-semibold ${
+                    historySubTab === 'notifications' ? 'mct-btn-primary' : 'text-slate-400 hover:text-white cursor-pointer'
+                  }`}
+                >
+                  <Bell className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {unreadNotifCount > 0 ? `Alerts (${unreadNotifCount})` : 'Alerts'}
+                  </span>
                 </button>
               </div>
             </div>
 
-            {historySubTab === 'score' ? (
+            {historySubTab === 'notifications' ? (
+              <Suspense
+                fallback={
+                  <div className="py-12 text-center text-xs text-slate-400">
+                    Loading notifications...
+                  </div>
+                }
+              >
+                <NotificationsPanel
+                  portal="student"
+                  notifications={state.notifications || []}
+                  unreadCount={unreadNotifCount}
+                  onRefresh={onRefresh}
+                />
+              </Suspense>
+            ) : historySubTab === 'score' ? (
               <Suspense
                 fallback={
                   <div className="py-12 text-center text-xs text-slate-400">
@@ -1524,7 +1558,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             icon: CreditCard,
             badge: unseenPaymentItems.length,
           },
-          { id: 'history', label: 'History', icon: History },
+          { id: 'history', label: 'History', icon: History, badge: unreadNotifCount },
           { id: 'account', label: 'Account', icon: User },
         ]}
       />

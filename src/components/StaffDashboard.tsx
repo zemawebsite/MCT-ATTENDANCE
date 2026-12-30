@@ -15,7 +15,6 @@ import {
   Edit3,
   FileSpreadsheet,
   FileText,
-  FolderOpen,
   KeyRound,
   Lock,
   LogOut,
@@ -45,14 +44,12 @@ import { usePortalTheme } from '../lib/theme';
 import { getPresenceStatus } from '../lib/presence';
 import { getArchiveStatus, type LectureArchiveStatus } from '../lib/lectureArchive';
 import {
-  exportCourseStorageCsv,
   exportDailyCombinedAttendanceCsv,
   exportLectureAttendanceCsv,
   exportWhitelistRosterCsv,
   parseWhitelistCsv,
 } from '../lib/csv';
 import {
-  exportCourseStoragePdf,
   exportDailyCombinedAttendancePdf,
   exportLectureAttendancePdf,
   exportWhitelistRosterPdf,
@@ -97,6 +94,9 @@ const AdminTrashPanel = lazy(() =>
 const PastCoursesPanel = lazy(() =>
   import('./PastCoursesPanel').then((m) => ({ default: m.PastCoursesPanel }))
 );
+const NotificationsPanel = lazy(() =>
+  import('./NotificationsPanel').then((m) => ({ default: m.NotificationsPanel }))
+);
 const StaffPaymentsPanel = lazy(() =>
   import('./StaffPaymentsPanel').then((m) => ({ default: m.StaffPaymentsPanel }))
 );
@@ -121,6 +121,7 @@ type StaffTab =
   | 'payments'
   | 'whitelist'
   | 'requests'
+  | 'notifications'
   | 'accounts'
   | 'audit'
   | 'admin'
@@ -237,6 +238,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     : `${user.full_name} (${appShortName})`;
 
   const canSeeTab = (tabId: StaffTab): boolean => {
+    if (tabId === 'notifications') return true;
     const permTab = tabId === 'past' ? 'schedule' : tabId;
     if (!isSuperAdmin) {
       return ['schedule', 'attendance', 'payments', 'whitelist', 'requests', 'accounts'].includes(
@@ -968,6 +970,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     (s) => s.status === 'pending' || s.status === 'under_review'
   ).length;
   const studentAccountsCount = state.users.filter((u) => u.role === 'student').length;
+  const unreadNotifCount = state.unreadNotificationsCount ?? (state.notifications || []).filter((n) => !n.is_read).length;
   const trashCount = (state.trash || []).length;
 
   const studentPresenceList = useMemo(() => {
@@ -1215,6 +1218,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               },
               { id: 'whitelist', label: `Whitelist (${state.whitelist.length})`, icon: Users },
               { id: 'requests', label: `Requests & Devices (${pendingReqCount})`, icon: Smartphone },
+              {
+                id: 'notifications' as const,
+                label: unreadNotifCount > 0 ? `Notifications (${unreadNotifCount})` : 'Notifications',
+                icon: Bell,
+              },
               {
                 id: 'accounts' as const,
                 label: `Accounts (${studentAccountsCount})`,
@@ -1550,91 +1558,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         {/* TAB 2: ATTENDANCE LISTS, EXPORTS & MANUAL OVERRIDE */}
         {tab === 'attendance' && (
           <div className="space-y-5">
-            {/* Per-Course Dedicated Storage Buckets */}
-            {courseBuckets.length > 0 && (
-              <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <FolderOpen className="w-3.5 h-3.5 mct-text-primary" />
-                  Course Attendance Storage ({courseBuckets.length} Courses)
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {courseBuckets.map((c) => {
-                    const courseLecs = state.lectures.filter(
-                      (l) => l.course_code.toUpperCase() === c.course_code
-                    );
-                    const courseLecIds = new Set(courseLecs.map((l) => l.id));
-                    const courseRecs = state.attendance.filter((a) =>
-                      courseLecIds.has(a.lecture_id)
-                    );
-                    return (
-                      <div
-                        key={c.course_code}
-                        onClick={() => setSelectedLectureId(c.latestLectureId)}
-                        className="text-left rounded-xl mct-surface hover:border-white/20 p-3.5 transition space-y-2 cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono text-xs font-bold mct-text-primary">
-                            {c.course_code}
-                          </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded-full mct-badge-muted">
-                            {c.checkins} records
-                          </span>
-                        </div>
-                        <div className="text-xs text-white font-medium truncate">
-                          {c.course_title}
-                        </div>
-                        <div className="flex items-center justify-between gap-2 pt-0.5">
-                          <span className="text-[11px] text-slate-400">
-                            {c.sessions} session(s)
-                          </span>
-                          <div
-                            className="flex items-center gap-1.5"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <button
-                              type="button"
-                              onClick={() =>
-                                exportCourseStorageCsv(
-                                  c.course_code,
-                                  c.course_title,
-                                  courseLecs,
-                                  courseRecs
-                                )
-                              }
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg mct-btn-tinted text-[10px] font-semibold"
-                              title="Export Course Storage CSV"
-                            >
-                              <FileSpreadsheet className="w-3 h-3" />
-                              CSV
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                exportCourseStoragePdf(
-                                  c.course_code,
-                                  c.course_title,
-                                  courseLecs,
-                                  courseRecs,
-                                  staffDisplayLabel,
-                                  isSuperAdmin ? 'amber' : 'sky'
-                                )
-                              }
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg mct-btn-primary text-[10px] font-semibold"
-                              title="Export Watermarked Course PDF"
-                            >
-                              <FileText className="w-3 h-3" />
-                              PDF
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Controls & Exports */}
+            {/* Controls & Exports (Clean dropdown selector — no scattered course cards) */}
             <div className="rounded-2xl mct-surface p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
                 <select
@@ -1644,9 +1568,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 >
                   {state.lectures.map((l) => {
                     const isPast = Boolean(lectureArchiveMeta.get(l.id)?.isArchived);
+                    const recCount = state.attendance.filter((a) => a.lecture_id === l.id).length;
                     return (
                       <option key={l.id} value={l.id}>
-                        {l.course_code} — {l.lecture_date} ({l.start_time})
+                        {l.course_code} — {l.lecture_date} ({l.start_time}) • {recCount}
                         {isPast ? ' • Past' : l.is_active ? ' • LIVE' : ''}
                       </option>
                     );
@@ -2536,6 +2461,19 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               )}
             </div>
           </div>
+        )}
+
+        {/* TAB 4B: PERSISTENT NOTIFICATIONS CENTER (SHARED BY ADMIN & COURSE REP) */}
+        {tab === 'notifications' && (
+          <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Loading Notifications...</div>}>
+            <NotificationsPanel
+              portal={portal}
+              isStaff
+              notifications={state.notifications || []}
+              unreadCount={unreadNotifCount}
+              onRefresh={onRefresh}
+            />
+          </Suspense>
         )}
 
         {/* TAB 5: ACCOUNTS (CR sees Student Accounts; Primary Admin sees + Add Staff & all roles) */}
