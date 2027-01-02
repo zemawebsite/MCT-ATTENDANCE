@@ -13,6 +13,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { ParticleRays } from './ParticleRays';
+import { AnimatedMctLogo } from '../components/AnimatedMctLogo';
 import { SplashReveal } from '../components/MorphingWaveHeader';
 import './nightGlass.css';
 
@@ -444,16 +445,11 @@ export function LandingPage() {
             href={BASE}
             className="flex items-center gap-2.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#34d399] focus-visible:ring-offset-2 focus-visible:ring-offset-black"
           >
-            <svg viewBox="0 0 32 32" fill="none" className="size-7 shrink-0" aria-hidden="true">
-              <circle cx="16" cy="16" r="13" stroke="#10b981" strokeWidth="2.4" />
-              <path
-                d="M10.5 16.5L14.2 20.2L21.8 12.2"
-                stroke="#34d399"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <AnimatedMctLogo
+              portal="student"
+              className="size-9"
+              replayOnClick={false}
+            />
             <span className="text-[15px] font-medium tracking-[-0.02em] text-white">
               MCT <span className="text-[#34d399]">2030</span>
             </span>
@@ -729,18 +725,11 @@ export function LandingPage() {
               <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
                 <div className="max-w-[560px]">
                   <div className="flex items-center gap-3.5">
-                    <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-[#0d9468]/12" aria-hidden="true">
-                      <svg viewBox="0 0 32 32" fill="none" className="size-7">
-                        <circle cx="16" cy="16" r="13" stroke="#047857" strokeWidth="2.4" />
-                        <path
-                          d="M10.5 16.5L14.2 20.2L21.8 12.2"
-                          stroke="#047857"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </span>
+                    <AnimatedMctLogo
+                      portal="student"
+                      className="size-14"
+                      onLightSurface
+                    />
                     <span className="rounded-full bg-[#0d9468]/12 px-3.5 py-1 text-[11px] font-semibold tracking-[0.06em] text-[#064e3b]">
                       MCT AS • STUDENT PORTAL
                     </span>
