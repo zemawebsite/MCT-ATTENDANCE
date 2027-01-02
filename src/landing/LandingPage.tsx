@@ -13,6 +13,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { ParticleRays } from './ParticleRays';
+import { Preloader } from './Preloader';
 import './nightGlass.css';
 
 const LINES = ['MCT 2030,', 'built properly.'];
@@ -337,10 +338,22 @@ function TiltCard({
 export function LandingPage() {
   const heroRef = useRef<HTMLElement>(null);
   const reduced = Boolean(useReducedMotion());
+  const [ready, setReady] = useState(reduced);
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!ready && !reduced) {
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = '';
+      };
+    }
+    document.body.style.overflow = '';
+    return undefined;
+  }, [ready, reduced]);
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 767px)');
@@ -383,6 +396,8 @@ export function LandingPage() {
       className="min-h-screen w-full overflow-x-clip bg-black text-white antialiased"
       style={{ fontFamily: '"Geist", ui-sans-serif, system-ui, -apple-system, sans-serif' }}
     >
+      <Preloader reduced={reduced} onComplete={() => setReady(true)} />
+
       {/* STICKY CORNER HERO */}
       <section
         ref={heroRef}
@@ -414,13 +429,18 @@ export function LandingPage() {
         <header className="relative z-30 flex h-[76px] items-center justify-between px-5 sm:px-9 md:h-[84px] md:px-14">
           <a
             href={BASE}
-            className="flex items-center gap-3 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#34d399] focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+            className="flex items-center gap-2.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#34d399] focus-visible:ring-offset-2 focus-visible:ring-offset-black"
           >
-            <img
-              src={`${BASE}icon-student-192.png?v=4`}
-              alt="MCT"
-              className="size-8 rounded-[10px] shadow-[0_0_24px_rgba(16,185,129,0.45)] sm:size-9 sm:rounded-[11px]"
-            />
+            <svg viewBox="0 0 32 32" fill="none" className="size-7 shrink-0" aria-hidden="true">
+              <circle cx="16" cy="16" r="13" stroke="#10b981" strokeWidth="2.4" />
+              <path
+                d="M10.5 16.5L14.2 20.2L21.8 12.2"
+                stroke="#34d399"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
             <span className="text-[15px] font-medium tracking-[-0.02em] text-white">
               MCT <span className="text-[#34d399]">2030</span>
             </span>
@@ -469,10 +489,10 @@ export function LandingPage() {
                 <motion.span
                   className="block"
                   initial={reduced ? false : { y: '115%' }}
-                  animate={{ y: 0 }}
+                  animate={reduced || ready ? { y: 0 } : { y: '115%' }}
                   transition={{
                     duration: 1.15,
-                    delay: 0.15 + i * 0.12,
+                    delay: reduced ? 0 : 0.08 + i * 0.12,
                     ease: [0.16, 1, 0.3, 1],
                   }}
                 >
@@ -485,27 +505,19 @@ export function LandingPage() {
           <div className="flex w-full items-end justify-between gap-5 lg:grid lg:w-[270px] lg:justify-items-end lg:gap-7 lg:pb-4">
             <motion.p
               initial={reduced ? false : { opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.85, delay: 0.38, ease: [0.16, 1, 0.3, 1] }}
+              animate={reduced || ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
+              transition={{ duration: 0.85, delay: reduced ? 0 : 0.3, ease: [0.16, 1, 0.3, 1] }}
               className="max-w-[230px] text-[14px] leading-[1.55] text-white/65 sm:text-[15px] lg:text-right"
             >
               Attendance, geofenced check-ins, dues, eligibility scores, and live alerts for MCT Class of 2030.
             </motion.p>
 
-            <div className="flex items-center gap-3">
-              <NightRoundButton
-                ariaLabel="Open Student Portal"
-                direction="diag"
-                reduced={reduced}
-                onAction={openStudentPortal}
-              />
-              <NightRoundButton
-                ariaLabel="Scroll to platform overview"
-                direction="down"
-                reduced={reduced}
-                onAction={() => scrollTo('features')}
-              />
-            </div>
+            <NightRoundButton
+              ariaLabel="Scroll to platform overview"
+              direction="down"
+              reduced={reduced}
+              onAction={() => scrollTo('features')}
+            />
           </div>
         </motion.div>
       </section>
@@ -704,11 +716,18 @@ export function LandingPage() {
               <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
                 <div className="max-w-[560px]">
                   <div className="flex items-center gap-3.5">
-                    <img
-                      src={`${BASE}icon-student-192.png?v=4`}
-                      alt="MCT AS"
-                      className="size-14 rounded-[16px] shadow-[0_8px_24px_rgba(13,148,104,0.28)]"
-                    />
+                    <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-[#0d9468]/12" aria-hidden="true">
+                      <svg viewBox="0 0 32 32" fill="none" className="size-7">
+                        <circle cx="16" cy="16" r="13" stroke="#047857" strokeWidth="2.4" />
+                        <path
+                          d="M10.5 16.5L14.2 20.2L21.8 12.2"
+                          stroke="#047857"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </span>
                     <span className="rounded-full bg-[#0d9468]/12 px-3.5 py-1 text-[11px] font-semibold tracking-[0.06em] text-[#064e3b]">
                       MCT AS • STUDENT PORTAL
                     </span>
@@ -770,7 +789,6 @@ export function LandingPage() {
         {/* MINIMAL FOOTER */}
         <footer className="mt-16 flex flex-col items-start justify-between gap-3 border-t border-[#0e3e30]/12 pt-8 text-[13px] text-[#07241b]/60 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2.5">
-            <img src={`${BASE}icon-student-192.png?v=4`} alt="MCT" className="size-5 rounded-[6px]" />
             <span className="font-medium text-[#07241b]">MCT Class of 2030</span>
             <span>•</span>
             <span>Department of Mechatronics Engineering</span>
