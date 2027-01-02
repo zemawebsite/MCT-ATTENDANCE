@@ -3,20 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#05080f" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-student-192.png?v=4" />
+    <link rel="apple-touch-icon" sizes="192x192" href="./icon-student-192.png?v=4" />
     <link rel="manifest" href="./manifest-legacy-as.webmanifest" />
-    <title>MCT AS — Student Attendance</title>
-    <script>
-      (function () {
-        var params = new URLSearchParams(window.location.search);
-        var returnTo = params.get('return_to');
-        var delay = returnTo ? 320 : 80;
-        window.setTimeout(function () {
-          window.location.replace('./mct-as/' + window.location.search + window.location.hash);
-        }, delay);
-      })();
-    </script>
+    <title>MCT Class of 2030</title>
+    <meta
+      name="description"
+      content="MCT Class of 2030 attendance, geofenced check-ins, payments, signed PDF exports, and live alerts."
+    />
   </head>
-  <body style="margin:0;background:#030712;color:#f8fafc;"></body>
+  <body class="bg-black text-white antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/landingMain.tsx"></script>
+  </body>
 </html>

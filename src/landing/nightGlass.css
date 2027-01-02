@@ -1,0 +1,207 @@
+/* Night glass button aesthetic adapted to MCT signature portal hues */
+.mct-night {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 999px;
+  border: 0;
+  color: #f1f7f5;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  background: linear-gradient(180deg, #1b2824 0%, #0d1412 55%, #070b0a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 var(--ng-rim, rgba(52, 211, 153, 0.55)),
+    0 4px 16px -4px rgba(0, 0, 0, 0.55);
+  transition:
+    box-shadow 0.35s ease,
+    transform 0.25s cubic-bezier(0.34, 1.4, 0.5, 1),
+    filter 0.25s ease;
+}
+
+.mct-night:hover,
+.mct-night:focus-visible {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+    inset 0 -1.5px 0 var(--ng-rim-bright, rgba(110, 231, 183, 0.85)),
+    0 8px 24px -6px var(--ng-glow, rgba(16, 185, 129, 0.32));
+}
+
+.mct-night:active {
+  transform: scale(0.96);
+}
+
+.mct-night:focus-visible {
+  outline: 2px solid var(--ng-rim-bright, #34d399);
+  outline-offset: 2px;
+}
+
+.mct-night[aria-busy='true'] {
+  cursor: default;
+}
+
+/* Round diagonal-arrow button */
+.mct-night-round {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.mct-night-round.sm {
+  width: 44px;
+  height: 44px;
+}
+
+.mct-night-round .mct-clip {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.mct-night-round svg {
+  width: 21px;
+  height: 21px;
+  transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+.mct-night-round.sm svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mct-night-round.diag:hover svg,
+.mct-night-round.diag:focus-visible svg {
+  transform: rotate(45deg);
+}
+
+.mct-night-round.down:hover svg,
+.mct-night-round.down:focus-visible svg {
+  transform: translateY(3px);
+}
+
+.mct-night-round.fly-diag svg {
+  animation: mctFlyOut 0.55s cubic-bezier(0.5, 0, 0.3, 1);
+}
+
+.mct-night-round.fly-down svg {
+  animation: mctFlyDown 0.55s cubic-bezier(0.5, 0, 0.3, 1);
+}
+
+@keyframes mctFlyOut {
+  45% {
+    transform: translate(34px, -34px);
+  }
+  46% {
+    transform: translate(-34px, 34px);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes mctFlyDown {
+  45% {
+    transform: translateY(34px);
+  }
+  46% {
+    transform: translateY(-34px);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Wide pill button */
+.mct-night-wide {
+  height: 52px;
+  padding: 0 24px;
+  font-size: 15px;
+}
+
+.mct-night-wide.sm {
+  height: 42px;
+  padding: 0 18px;
+  font-size: 13.5px;
+}
+
+.mct-night-wide .mct-arr {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+.mct-night-wide:hover .mct-arr,
+.mct-night-wide:focus-visible .mct-arr {
+  transform: translateX(5px);
+}
+
+/* Spinner & checkmark state */
+.mct-ng-spin {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  animation: mctNgSpin 0.8s linear infinite;
+}
+
+@keyframes mctNgSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mct-ng-check {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+/* Portal-specific glass rim accents */
+.mct-night-jade {
+  --ng-rim: rgba(52, 211, 153, 0.55);
+  --ng-rim-bright: rgba(110, 231, 183, 0.9);
+  --ng-glow: rgba(16, 185, 129, 0.34);
+  background: linear-gradient(180deg, #1b2d27 0%, #0d1613 55%, #070d0b 100%);
+}
+
+.mct-night-cobalt {
+  --ng-rim: rgba(56, 189, 248, 0.55);
+  --ng-rim-bright: rgba(125, 211, 252, 0.9);
+  --ng-glow: rgba(14, 165, 233, 0.34);
+  background: linear-gradient(180deg, #192633 0%, #0d141c 55%, #070c12 100%);
+}
+
+.mct-night-amber {
+  --ng-rim: rgba(251, 191, 36, 0.55);
+  --ng-rim-bright: rgba(253, 224, 71, 0.88);
+  --ng-glow: rgba(245, 158, 11, 0.34);
+  background: linear-gradient(180deg, #2b2416 0%, #151109 55%, #0c0a06 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mct-night,
+  .mct-night-round svg,
+  .mct-night-wide .mct-arr,
+  .mct-ng-spin {
+    animation: none !important;
+    transition: none !important;
+  }
+}
