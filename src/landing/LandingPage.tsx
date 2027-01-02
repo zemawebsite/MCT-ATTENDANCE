@@ -13,7 +13,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { ParticleRays } from './ParticleRays';
-import { Preloader } from './Preloader';
+import { SplashReveal } from '../components/MorphingWaveHeader';
 import './nightGlass.css';
 
 const LINES = ['MCT 2030,', 'built properly.'];
@@ -396,7 +396,9 @@ export function LandingPage() {
       className="min-h-screen w-full overflow-x-clip bg-black text-white antialiased"
       style={{ fontFamily: '"Geist", ui-sans-serif, system-ui, -apple-system, sans-serif' }}
     >
-      <Preloader reduced={reduced} onComplete={() => setReady(true)} />
+      {!ready && !reduced && (
+        <SplashReveal portal="student" onFinished={() => setReady(true)} />
+      )}
 
       {/* STICKY CORNER HERO */}
       <section
