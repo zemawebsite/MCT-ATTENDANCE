@@ -2,113 +2,111 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 're
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import {
   BellRing,
+  Calculator,
   CalendarClock,
   Check,
   Copy,
-  FileText,
+  CreditCard,
   MapPin,
+  ShieldAlert,
   ShieldCheck,
-  Users,
+  Smartphone,
 } from 'lucide-react';
 import { ParticleRays } from './ParticleRays';
 import './nightGlass.css';
 
 const LINES = ['MCT 2030,', 'built properly.'];
 const BASE = import.meta.env.BASE_URL || '/';
+const STUDENT_PORTAL_URL = `${BASE}mct-as/`;
 
 const CAPABILITIES = [
   {
     icon: MapPin,
-    accent: '#047857',
-    soft: 'rgba(13, 148, 104, 0.12)',
     title: 'Geofenced Check-In',
     description:
-      'Set exact hall coordinates and adjustable coverage zones (10m–100km) with live 6-digit class PINs and automatic indoor drift handling.',
+      'Mark attendance only while the class window is ON and you are inside the lecture hall, paired with the live 6-digit class PIN from your Course Rep.',
   },
   {
     icon: ShieldCheck,
-    accent: '#0369a1',
-    soft: 'rgba(2, 132, 199, 0.12)',
-    title: 'Anti-Proxy Device Lock',
+    title: 'One Device Per Student',
     description:
-      'One verified device per student with instant verification logs and automatic hold-and-retry queueing during peak check-in bursts.',
+      'Your account stays securely bound to your own phone, with automatic hold-and-retry queueing so submissions never drop during busy check-in rushes.',
   },
   {
-    icon: FileText,
-    accent: '#b45309',
-    soft: 'rgba(217, 119, 6, 0.12)',
-    title: 'Scores, Payments & PDF',
+    icon: Calculator,
+    title: '75% Eligibility Score & PDF',
     description:
-      'Real-time attendance analytics, class dues and textbook receipt verification, and clean PDF exports stamped with the Course Rep signature.',
+      'Calculate your exact attendance percentage inside History → Score, see how many classes you need, and export a Course Rep-signed eligibility PDF.',
+  },
+  {
+    icon: CreditCard,
+    title: 'Payments & Receipt Uploads',
+    description:
+      'See required textbooks and class dues with exact amounts, upload payment receipts directly, and track approval status from one place.',
   },
   {
     icon: CalendarClock,
-    accent: '#047857',
-    soft: 'rgba(13, 148, 104, 0.12)',
-    title: 'Auto-Archive & Reset',
+    title: 'Midnight Daily Course Reset',
     description:
-      'Completed lectures move cleanly to Past Courses after 15 hours while student views reset fresh at midnight every day.',
+      'Previous days’ active lectures clear cleanly at 12:00 AM so your dashboard always stays focused on today, while full History remains saved.',
   },
   {
     icon: BellRing,
-    accent: '#0369a1',
-    soft: 'rgba(2, 132, 199, 0.12)',
-    title: 'Persistent Alerts & Push',
+    title: 'Alerts & Lock-Screen Push',
     description:
-      'Unread notification center and lock-screen push alerts whenever a new course, lecture, payment item, or student check-in arrives.',
-  },
-  {
-    icon: Users,
-    accent: '#b45309',
-    soft: 'rgba(217, 119, 6, 0.12)',
-    title: 'Live Presence & Recovery',
-    description:
-      'See live online student counts, run manual overrides for students without phones, restore deleted records from Trash, and download backups.',
+      'Keep an unread count inside History → Alerts and receive push notifications whenever a new course, lecture, or payment item is posted.',
   },
 ];
 
-const PORTALS = [
+const ONBOARDING_STEPS = [
   {
-    id: 'student',
-    tag: 'MCT AS',
-    title: 'Student Portal',
+    step: '01',
+    title: 'Verify Your Reg Number',
     description:
-      'Check in with live GPS & class PIN, track your attendance score, view alerts, and submit payment receipts.',
-    href: `${BASE}mct-as/`,
-    icon: `${BASE}icon-student-192.png?v=4`,
-    deep: '#064e3b',
-    soft: 'rgba(13, 148, 104, 0.11)',
-    border: 'rgba(13, 148, 104, 0.22)',
-    glassClass: 'mct-night-jade',
-    cta: 'Open Portal',
+      'Complete the quick step-by-step signup using your official registration number (e.g. 2025030221234), email address, and 5-minute verification code.',
   },
   {
-    id: 'cr',
-    tag: 'MCT CR',
-    title: 'Course Rep Console',
+    step: '02',
+    title: 'Accept Policy & Bind Phone',
     description:
-      'Schedule lectures, tune live hall geofences, approve payments, manage whitelist accounts, and export signed PDFs.',
-    href: `${BASE}mct-cr/`,
-    icon: `${BASE}icon-mct-cr-192.png?v=4`,
-    deep: '#0c4a6e',
-    soft: 'rgba(2, 132, 199, 0.11)',
-    border: 'rgba(2, 132, 199, 0.22)',
-    glassClass: 'mct-night-cobalt',
-    cta: 'Open Console',
+      'Review the Student Portal instructions and bind your personal device once — registering your phone cleanly with your Course Rep.',
   },
   {
-    id: 'admin',
-    tag: 'MCT AD',
-    title: 'Admin Console',
+    step: '03',
+    title: 'Check In & Track Everything',
     description:
-      'Manage sub-admins, system lockdown messages, full backups, audit logs, accounts, and trash recovery.',
-    href: `${BASE}mct-ad/`,
-    icon: `${BASE}icon-mct-ad-192.png?v=4`,
-    deep: '#78350f',
-    soft: 'rgba(217, 119, 6, 0.12)',
-    border: 'rgba(217, 119, 6, 0.24)',
-    glassClass: 'mct-night-amber',
-    cta: 'Open Admin',
+      'Enter the 6-digit class PIN inside the hall, monitor your 75% exam eligibility score, upload receipts, and stay updated with live alerts.',
+  },
+];
+
+const POLICY_RULES = [
+  {
+    num: '1',
+    icon: Smartphone,
+    title: 'Strict 1-Device-to-1-Account Binding',
+    description:
+      'Once verified, your MCT AS account is permanently bound to your personal device and registered with your Course Rep.',
+  },
+  {
+    num: '2',
+    icon: ShieldAlert,
+    title: 'Zero Proxy Attendance (6-Hour Lockout)',
+    description:
+      'Do not sign into another student’s account on your phone — even in Incognito or Private mode. Any second-account attempt immediately rejects login, logs out all sessions on that device, and locks the bound account for 6 hours.',
+  },
+  {
+    num: '3',
+    icon: MapPin,
+    title: 'Geofenced & Active Class Window',
+    description:
+      'Attendance check-in is only valid while your Course Rep has turned the class window ON and you are physically inside the lecture hall.',
+  },
+  {
+    num: '4',
+    icon: ShieldCheck,
+    title: 'Lost or Damaged Phone',
+    description:
+      'Changed phones or lost access to your bound device? Contact your Course Rep directly for an Emergency Device Reset.',
   },
 ];
 
@@ -141,7 +139,6 @@ function NightWideButton({
   label,
   busyLabel = 'Loading',
   doneLabel = 'Ready',
-  glassClass = 'mct-night-jade',
   size = 'md',
   reduced = false,
   onAction,
@@ -149,7 +146,6 @@ function NightWideButton({
   label: string;
   busyLabel?: string;
   doneLabel?: string;
-  glassClass?: string;
   size?: 'sm' | 'md';
   reduced?: boolean;
   onAction: () => void;
@@ -178,7 +174,7 @@ function NightWideButton({
         timers.current.push(t3);
       }, 220);
       timers.current.push(t2);
-    }, 340);
+    }, 320);
     timers.current.push(t1);
   };
 
@@ -187,7 +183,7 @@ function NightWideButton({
       type="button"
       aria-busy={phase === 'busy'}
       onClick={handleClick}
-      className={`mct-night mct-night-wide ${size === 'sm' ? 'sm' : ''} ${glassClass}`}
+      className={`mct-night mct-night-wide mct-night-jade ${size === 'sm' ? 'sm' : ''}`}
     >
       {phase === 'busy' && <NightSpinner />}
       {phase === 'done' && <NightCheck />}
@@ -213,14 +209,12 @@ function NightWideButton({
 function NightRoundButton({
   ariaLabel,
   direction = 'diag',
-  glassClass = 'mct-night-jade',
   small = false,
   reduced = false,
   onAction,
 }: {
   ariaLabel: string;
   direction?: 'diag' | 'down';
-  glassClass?: string;
   small?: boolean;
   reduced?: boolean;
   onAction: () => void;
@@ -245,7 +239,7 @@ function NightRoundButton({
       type="button"
       aria-label={ariaLabel}
       onClick={handleClick}
-      className={`mct-night mct-night-round ${small ? 'sm' : ''} ${direction} ${glassClass} ${
+      className={`mct-night mct-night-round mct-night-jade ${small ? 'sm' : ''} ${direction} ${
         flying ? (direction === 'diag' ? 'fly-diag' : 'fly-down') : ''
       }`}
     >
@@ -284,14 +278,10 @@ function TiltCard({
   children,
   className = '',
   disabled = false,
-  glowColor = 'rgba(13, 148, 104, 0.12)',
-  borderColor,
 }: {
   children: ReactNode;
   className?: string;
   disabled?: boolean;
-  glowColor?: string;
-  borderColor?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
@@ -319,15 +309,14 @@ function TiltCard({
         onMouseMove={handleMove}
         onMouseLeave={reset}
         className={`relative h-full overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${className}`}
-        style={{
-          borderColor,
-          ...(disabled
-            ? {}
+        style={
+          disabled
+            ? undefined
             : {
                 transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateZ(0)`,
                 transformStyle: 'preserve-3d',
-              }),
-        }}
+              }
+        }
       >
         {!disabled && (
           <div
@@ -335,7 +324,7 @@ function TiltCard({
             className="pointer-events-none absolute inset-0 transition-opacity duration-300"
             style={{
               opacity: tilt.active ? 1 : 0,
-              background: `radial-gradient(360px circle at ${tilt.gx}% ${tilt.gy}%, ${glowColor}, transparent 68%)`,
+              background: `radial-gradient(360px circle at ${tilt.gx}% ${tilt.gy}%, rgba(13, 148, 104, 0.13), transparent 68%)`,
             }}
           />
         )}
@@ -374,12 +363,12 @@ export function LandingPage() {
     target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   };
 
-  const navigate = (href: string) => {
-    window.location.href = href;
+  const openStudentPortal = () => {
+    window.location.href = STUDENT_PORTAL_URL;
   };
 
   const handleCopyLink = async () => {
-    const link = `${window.location.origin}${BASE}mct-as/`;
+    const link = `${window.location.origin}${STUDENT_PORTAL_URL}`;
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
@@ -439,9 +428,10 @@ export function LandingPage() {
 
           <nav aria-label="Main" className="hidden items-center gap-8 md:flex">
             {[
-              { label: 'Overview', id: 'overview' },
               { label: 'Features', id: 'features' },
-              { label: 'Portals', id: 'portals' },
+              { label: 'How It Works', id: 'guide' },
+              { label: 'Policy', id: 'policy' },
+              { label: 'Portal', id: 'portal' },
             ].map((item) => (
               <button
                 key={item.id}
@@ -459,13 +449,12 @@ export function LandingPage() {
             busyLabel="Opening"
             doneLabel="Ready"
             size="sm"
-            glassClass="mct-night-jade"
             reduced={reduced}
-            onAction={() => navigate(`${BASE}mct-as/`)}
+            onAction={openStudentPortal}
           />
         </header>
 
-        {/* BOTTOM CORNER HEADLINE + COPY + NIGHT GLASS ROUND BUTTON */}
+        {/* BOTTOM CORNER HEADLINE + COPY + NIGHT GLASS BUTTONS */}
         <motion.div
           className="relative z-20 flex origin-bottom-left flex-col items-start justify-between gap-8 px-5 pb-8 sm:px-9 sm:pb-11 lg:flex-row lg:items-end lg:px-14 lg:pb-14"
           style={reduced ? undefined : { scale, opacity }}
@@ -500,35 +489,33 @@ export function LandingPage() {
               transition={{ duration: 0.85, delay: 0.38, ease: [0.16, 1, 0.3, 1] }}
               className="max-w-[230px] text-[14px] leading-[1.55] text-white/65 sm:text-[15px] lg:text-right"
             >
-              Attendance, geofenced check-ins, payments, and live alerts for Mechatronics Engineering — Class of 2030.
+              Attendance, geofenced check-ins, dues, eligibility scores, and live alerts for MCT Class of 2030.
             </motion.p>
 
             <div className="flex items-center gap-3">
               <NightRoundButton
                 ariaLabel="Open Student Portal"
                 direction="diag"
-                glassClass="mct-night-jade"
                 reduced={reduced}
-                onAction={() => navigate(`${BASE}mct-as/`)}
+                onAction={openStudentPortal}
               />
               <NightRoundButton
-                ariaLabel="Scroll to the next section"
+                ariaLabel="Scroll to platform overview"
                 direction="down"
-                glassClass="mct-night-jade"
                 reduced={reduced}
-                onAction={() => scrollTo('overview')}
+                onAction={() => scrollTo('features')}
               />
             </div>
           </div>
         </motion.div>
       </section>
 
-      {/* SLIDING ROUNDED-TOP LIGHT SHEET */}
+      {/* SLIDING ROUNDED-TOP LIGHT SHEET (SINGLE VIRIDIAN JADE FAMILY) */}
       <section
-        id="overview"
+        id="features"
         className="relative z-10 rounded-t-[28px] bg-[#eef6f3] px-5 pt-12 pb-16 text-[#07241b] shadow-[0_-24px_80px_rgba(0,0,0,0.45)] sm:rounded-t-[36px] sm:px-9 sm:pt-14 md:px-14 md:pt-16 md:pb-20"
       >
-        {/* OVERVIEW HEADER */}
+        {/* WHAT THE PLATFORM DOES */}
         <motion.div
           initial={reduced ? false : { opacity: 0, y: 26 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -544,22 +531,20 @@ export function LandingPage() {
               className="font-medium tracking-[-0.035em] leading-[1.06] text-[#07241b]"
               style={{ fontSize: 'clamp(1.9rem, 4vw, 3.2rem)' }}
             >
-              One department platform. Every lecture, device, and record.
+              Everything a student needs for every class and record.
             </h2>
           </div>
 
           <NightWideButton
-            label="See all portals"
+            label="Student Policy"
             busyLabel="Scrolling"
             doneLabel="Below"
-            glassClass="mct-night-jade"
             reduced={reduced}
-            onAction={() => scrollTo('portals')}
+            onAction={() => scrollTo('policy')}
           />
         </motion.div>
 
-        {/* 3-COLUMN FEATURE CARDS */}
-        <div id="features" className="mt-10 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:mt-12 lg:grid-cols-3 lg:gap-4">
+        <div className="mt-10 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:mt-12 lg:grid-cols-3 lg:gap-4">
           {CAPABILITIES.map((cap, idx) => {
             const Icon = cap.icon;
             return (
@@ -572,14 +557,12 @@ export function LandingPage() {
               >
                 <TiltCard
                   disabled={reduced || isMobile}
-                  glowColor={cap.soft}
                   className="rounded-[24px] border border-[#0e3e30]/10 bg-white p-6 shadow-[0_8px_32px_rgba(6,78,59,0.05)] sm:rounded-[26px] sm:p-7"
                 >
-                  <div className="flex h-full min-h-[235px] flex-col justify-between gap-8 sm:min-h-[260px]">
+                  <div className="flex h-full min-h-[230px] flex-col justify-between gap-8 sm:min-h-[255px]">
                     <span
                       aria-hidden="true"
-                      className="grid size-13 place-items-center rounded-[16px] sm:size-14 sm:rounded-[18px]"
-                      style={{ background: cap.soft, color: cap.accent }}
+                      className="grid size-13 place-items-center rounded-[16px] bg-[#0d9468]/12 text-[#047857] sm:size-14 sm:rounded-[18px]"
                     >
                       <Icon className="size-6" />
                     </span>
@@ -598,96 +581,190 @@ export function LandingPage() {
           })}
         </div>
 
-        {/* PORTALS LAUNCH SECTION WITH PAIRED NIGHT GLASS BUTTONS */}
-        <div id="portals" className="mt-16 border-t border-[#0e3e30]/12 pt-14 md:mt-20 md:pt-16">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="mb-2 text-[12px] font-medium uppercase tracking-[0.14em] text-[#047857]">
-                Access Portals
-              </p>
-              <h2
-                className="font-medium tracking-[-0.035em] leading-[1.08] text-[#07241b]"
-                style={{ fontSize: 'clamp(1.7rem, 3.3vw, 2.6rem)' }}
-              >
-                Choose your workspace.
-              </h2>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="inline-flex h-[42px] items-center gap-2 rounded-full border border-[#0e3e30]/15 bg-white px-4 text-[13px] font-medium text-[#064e3b] transition-colors hover:bg-[#e3eee9] outline-none focus-visible:ring-2 focus-visible:ring-[#047857]"
+        {/* HOW IT WORKS (3 STEPS) */}
+        <div id="guide" className="mt-16 border-t border-[#0e3e30]/12 pt-14 md:mt-20 md:pt-16">
+          <motion.div
+            initial={reduced ? false : { opacity: 0, y: 22 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+            className="max-w-[640px]"
+          >
+            <p className="mb-2 text-[12px] font-medium uppercase tracking-[0.14em] text-[#047857]">
+              How It Works
+            </p>
+            <h2
+              className="font-medium tracking-[-0.035em] leading-[1.08] text-[#07241b]"
+              style={{ fontSize: 'clamp(1.7rem, 3.3vw, 2.6rem)' }}
             >
-              {copied ? <Check className="size-4 text-[#047857]" /> : <Copy className="size-4" />}
-              <span>{copied ? 'Student link copied!' : 'Copy student link'}</span>
-            </button>
-          </div>
+              Ready for your first check-in in three steps.
+            </h2>
+          </motion.div>
 
-          <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {PORTALS.map((portal, idx) => (
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+            {ONBOARDING_STEPS.map((item, idx) => (
               <motion.div
-                key={portal.id}
-                initial={reduced ? false : { opacity: 0, y: 24 }}
+                key={item.step}
+                initial={reduced ? false : { opacity: 0, y: 22 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
                 transition={{ duration: 0.65, delay: reduced ? 0 : idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
-                className="h-full"
               >
-                <TiltCard
-                  disabled={reduced || isMobile}
-                  glowColor={portal.soft}
-                  borderColor={portal.border}
-                  className="rounded-[26px] border bg-white p-6 shadow-[0_10px_36px_rgba(6,78,59,0.06)] sm:p-7"
-                >
-                  <div className="flex h-full min-h-[260px] flex-col justify-between gap-8">
-                    <div className="flex items-start justify-between gap-4">
-                      <img
-                        src={portal.icon}
-                        alt={portal.tag}
-                        className="size-14 rounded-[16px] shadow-md"
-                      />
-                      <span
-                        className="rounded-full px-3 py-1 text-[11px] font-semibold tracking-[0.06em]"
-                        style={{ background: portal.soft, color: portal.deep }}
-                      >
-                        {portal.tag}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h3 className="text-[22px] font-medium tracking-[-0.028em] text-[#07241b]">
-                        {portal.title}
-                      </h3>
-                      <p className="mt-2 text-[14px] leading-[1.6] text-[#07241b]/65">
-                        {portal.description}
-                      </p>
-
-                      {/* Paired Night Glass Round + Wide Buttons */}
-                      <div className="mt-6 flex items-center gap-3">
-                        <NightRoundButton
-                          ariaLabel={`Launch ${portal.title}`}
-                          direction="diag"
-                          small
-                          glassClass={portal.glassClass}
-                          reduced={reduced}
-                          onAction={() => navigate(portal.href)}
-                        />
-                        <NightWideButton
-                          label={portal.cta}
-                          busyLabel="Loading"
-                          doneLabel="Ready"
-                          size="sm"
-                          glassClass={portal.glassClass}
-                          reduced={reduced}
-                          onAction={() => navigate(portal.href)}
-                        />
-                      </div>
-                    </div>
+                <div className="flex h-full flex-col justify-between gap-6 rounded-[24px] border border-[#0e3e30]/10 bg-[#e3eee9]/65 p-6 sm:rounded-[26px] sm:p-7">
+                  <span className="font-mono text-[13px] font-semibold tracking-[0.08em] text-[#047857]">
+                    STEP {item.step}
+                  </span>
+                  <div>
+                    <h3 className="text-[19px] font-medium tracking-[-0.025em] text-[#07241b]">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-[14px] leading-[1.6] text-[#07241b]/68">
+                      {item.description}
+                    </p>
                   </div>
-                </TiltCard>
+                </div>
               </motion.div>
             ))}
           </div>
+        </div>
+
+        {/* STUDENT PORTAL INSTRUCTIONS & ANTI-PROXY POLICY */}
+        <div id="policy" className="mt-16 border-t border-[#0e3e30]/12 pt-14 md:mt-20 md:pt-16">
+          <motion.div
+            initial={reduced ? false : { opacity: 0, y: 22 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+            className="max-w-[680px]"
+          >
+            <p className="mb-2 text-[12px] font-medium uppercase tracking-[0.14em] text-[#047857]">
+              Portal Guidelines
+            </p>
+            <h2
+              className="font-medium tracking-[-0.035em] leading-[1.08] text-[#07241b]"
+              style={{ fontSize: 'clamp(1.7rem, 3.3vw, 2.6rem)' }}
+            >
+              Student instructions & anti-proxy policy.
+            </h2>
+            <p className="mt-3 text-[15px] leading-[1.6] text-[#07241b]/65">
+              Please review these rules before signing up on MCT AS to keep your account and attendance protected.
+            </p>
+          </motion.div>
+
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+            {POLICY_RULES.map((rule, idx) => {
+              const Icon = rule.icon;
+              return (
+                <motion.div
+                  key={rule.num}
+                  initial={reduced ? false : { opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.6, delay: reduced ? 0 : idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <div className="flex h-full items-start gap-4 rounded-[24px] border border-[#0e3e30]/10 bg-white p-6 shadow-[0_6px_24px_rgba(6,78,59,0.04)]">
+                    <span
+                      aria-hidden="true"
+                      className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-[#0d9468]/12 text-[#047857]"
+                    >
+                      <Icon className="size-5" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[12px] font-semibold text-[#047857]">
+                          0{rule.num}.
+                        </span>
+                        <h3 className="text-[17px] font-medium tracking-[-0.02em] text-[#07241b]">
+                          {rule.title}
+                        </h3>
+                      </div>
+                      <p className="mt-2 text-[14px] leading-[1.6] text-[#07241b]/65">
+                        {rule.description}
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* STUDENT PORTAL FLAGSHIP LAUNCH CARD (NO CR / ADMIN LINKS) */}
+        <div id="portal" className="mt-16 border-t border-[#0e3e30]/12 pt-14 md:mt-20 md:pt-16">
+          <motion.div
+            initial={reduced ? false : { opacity: 0, y: 26 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <TiltCard
+              disabled={reduced || isMobile}
+              className="rounded-[28px] border border-[#047857]/20 bg-white p-7 shadow-[0_18px_56px_rgba(6,78,59,0.09)] sm:rounded-[32px] sm:p-10 md:p-12"
+            >
+              <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+                <div className="max-w-[560px]">
+                  <div className="flex items-center gap-3.5">
+                    <img
+                      src={`${BASE}icon-student-192.png?v=4`}
+                      alt="MCT AS"
+                      className="size-14 rounded-[16px] shadow-[0_8px_24px_rgba(13,148,104,0.28)]"
+                    />
+                    <span className="rounded-full bg-[#0d9468]/12 px-3.5 py-1 text-[11px] font-semibold tracking-[0.06em] text-[#064e3b]">
+                      MCT AS • STUDENT PORTAL
+                    </span>
+                  </div>
+
+                  <h2
+                    className="mt-6 font-medium tracking-[-0.035em] leading-[1.06] text-[#07241b]"
+                    style={{ fontSize: 'clamp(1.9rem, 3.8vw, 2.9rem)' }}
+                  >
+                    Ready for your next class?
+                  </h2>
+                  <p className="mt-3 text-[15px] leading-[1.6] text-[#07241b]/65">
+                    Sign up with your registration number, install the app when prompted, and check in from inside your lecture hall in seconds.
+                  </p>
+
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {['5-min email verification', '24-hour login session', '75% eligibility PDF'].map((chip) => (
+                      <span
+                        key={chip}
+                        className="rounded-full border border-[#0e3e30]/12 bg-[#eef6f3] px-3 py-1 text-[12px] font-medium text-[#064e3b]"
+                      >
+                        {chip}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center lg:flex-col lg:items-end">
+                  <div className="flex items-center gap-3">
+                    <NightRoundButton
+                      ariaLabel="Launch Student Portal"
+                      direction="diag"
+                      reduced={reduced}
+                      onAction={openStudentPortal}
+                    />
+                    <NightWideButton
+                      label="Open Student Portal"
+                      busyLabel="Loading"
+                      doneLabel="Ready"
+                      reduced={reduced}
+                      onAction={openStudentPortal}
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="inline-flex h-[40px] items-center gap-2 rounded-full border border-[#0e3e30]/15 bg-[#eef6f3] px-4 text-[13px] font-medium text-[#064e3b] transition-colors hover:bg-[#e3eee9] outline-none focus-visible:ring-2 focus-visible:ring-[#047857]"
+                  >
+                    {copied ? <Check className="size-4 text-[#047857]" /> : <Copy className="size-4" />}
+                    <span>{copied ? 'Student link copied!' : 'Copy student link'}</span>
+                  </button>
+                </div>
+              </div>
+            </TiltCard>
+          </motion.div>
         </div>
 
         {/* MINIMAL FOOTER */}
