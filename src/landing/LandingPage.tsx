@@ -215,7 +215,7 @@ function NightRoundButton({
   onAction,
 }: {
   ariaLabel: string;
-  direction?: 'diag' | 'down';
+  direction?: 'diag' | 'down' | 'to-top';
   small?: boolean;
   reduced?: boolean;
   onAction: () => void;
@@ -239,25 +239,20 @@ function NightRoundButton({
     <button
       type="button"
       aria-label={ariaLabel}
+      title={ariaLabel}
       onClick={handleClick}
       className={`mct-night mct-night-round mct-night-jade ${small ? 'sm' : ''} ${direction} ${
-        flying ? (direction === 'diag' ? 'fly-diag' : 'fly-down') : ''
+        flying
+          ? direction === 'diag'
+            ? 'fly-diag'
+            : direction === 'to-top'
+            ? 'fly-up'
+            : 'fly-down'
+          : ''
       }`}
     >
       <span className="mct-clip">
-        {direction === 'diag' ? (
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M7 17L17 7M9 7h8v8" />
-          </svg>
-        ) : (
+        {direction === 'down' ? (
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -268,6 +263,18 @@ function NightRoundButton({
             aria-hidden="true"
           >
             <path d="M12 5v14M6 13l6 6 6-6" />
+          </svg>
+        ) : (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M7 17L17 7M9 7h8v8" />
           </svg>
         )}
       </span>
@@ -378,6 +385,10 @@ export function LandingPage() {
 
   const openStudentPortal = () => {
     window.location.href = STUDENT_PORTAL_URL;
+  };
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
   };
 
   const handleCopyLink = async () => {
@@ -760,10 +771,10 @@ export function LandingPage() {
                 <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center lg:flex-col lg:items-end">
                   <div className="flex items-center gap-3">
                     <NightRoundButton
-                      ariaLabel="Launch Student Portal"
-                      direction="diag"
+                      ariaLabel="Back to top"
+                      direction="to-top"
                       reduced={reduced}
-                      onAction={openStudentPortal}
+                      onAction={scrollToTop}
                     />
                     <NightWideButton
                       label="Open Student Portal"

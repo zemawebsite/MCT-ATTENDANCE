@@ -84,6 +84,11 @@
   transform: rotate(45deg);
 }
 
+.mct-night-round.to-top:hover svg,
+.mct-night-round.to-top:focus-visible svg {
+  transform: rotate(-45deg) translateY(-2px);
+}
+
 .mct-night-round.down:hover svg,
 .mct-night-round.down:focus-visible svg {
   transform: translateY(3px);
@@ -93,8 +98,28 @@
   animation: mctFlyOut 0.55s cubic-bezier(0.5, 0, 0.3, 1);
 }
 
+.mct-night-round.fly-up svg {
+  animation: mctFlyUp 0.55s cubic-bezier(0.5, 0, 0.3, 1);
+}
+
 .mct-night-round.fly-down svg {
   animation: mctFlyDown 0.55s cubic-bezier(0.5, 0, 0.3, 1);
+}
+
+@keyframes mctFlyUp {
+  45% {
+    transform: rotate(-45deg) translateY(-34px);
+  }
+  46% {
+    transform: rotate(-45deg) translateY(34px);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
 }
 
 @keyframes mctFlyOut {
